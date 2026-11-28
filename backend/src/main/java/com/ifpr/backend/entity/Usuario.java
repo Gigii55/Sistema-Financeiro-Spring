@@ -39,8 +39,8 @@ public class Usuario {
     private String email;
 
     @NotBlank
-    @Size(min = 6, max = 20)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 60)
+    @lombok.ToString.Exclude
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
 

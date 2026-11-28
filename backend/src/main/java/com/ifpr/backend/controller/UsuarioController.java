@@ -71,7 +71,9 @@ public ResponseEntity<?> login(@RequestBody Usuario dados, HttpServletRequest re
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("E-mail ou senha inválidos.");
   }
 
-  request.getSession(true).setAttribute("usuarioId", usuario.getId());
+  request.getSession(true);
+  request.changeSessionId();
+  request.getSession(false).setAttribute("usuarioId", usuario.getId());
 
   return ResponseEntity.ok(usuario);
 }

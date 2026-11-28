@@ -35,6 +35,9 @@ public class RecuperacaoSenhaService {
         emailService.enviarRecuperacaoSenha(usuario.getEmail(),link);
     }
 
+    @Autowired
+    private UsuarioService usuarioService;
+
     @Transactional
     public void redefinirSenha( String codigo,String novaSenha) {
 
@@ -42,7 +45,7 @@ public class RecuperacaoSenhaService {
 
         Usuario usuario = token.getUsuario();
 
-        usuario.setSenha(novaSenha);
+        usuario.setSenha(usuarioService.codificarSenha(novaSenha));
         usuarioRepository.save(usuario);
 
         tokenService.marcarComoUtilizado(token);
