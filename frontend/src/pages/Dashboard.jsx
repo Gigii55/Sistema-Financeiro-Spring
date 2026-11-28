@@ -1,3 +1,5 @@
+import useAuth from '../services/useAuth';
+import { conectarEventos } from '../services/EventoTempoRealService';
 import { Avatar } from 'primereact/avatar';
 import { Button } from 'primereact/button';
 import { Card } from 'primereact/card';
@@ -29,8 +31,7 @@ function Dashboard() {
   const [carregandoTabela, setCarregandoTabela] = useState(true);
   const [totalRegistros, setTotalRegistros] = useState(0);
   const [lazyState, setLazyState] = useState({first: 0,rows: 5,page: 0});
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const [filtroTipo, setFiltroTipo] = useState('');
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
@@ -119,19 +120,11 @@ useEffect(() => {
 
 
 useEffect(() => {
-  
- const urlBackend = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-  const conexao = new EventSource(`${urlBackend}/eventos`, {
-    withCredentials: true
-  });
   let ativo = true;
 
-  conexao.addEventListener('conectado', () => {
-    console.log('SSE conectado com sucesso!');
-  });
-
-  conexao.addEventListener('carteira-atualizada', async (evento) => {
-    console.log('EVENTO RECEBIDO:', evento.data);
+  const desconectar = conectarEventos(async (evento, dados) => {
+    if (evento !== 'carteira-atualizada') return;
+    console.log('EVENTO RECEBIDO:', dados);
 
     try {
       const [resDados, resPagina] = await Promise.all([
@@ -159,13 +152,9 @@ useEffect(() => {
     }
   });
 
-  conexao.onerror = (erro) => {
-    console.error('Erro na conexão SSE:', erro);
-  };
-
   return () => {
     ativo = false;
-    conexao.close();
+    desconectar();
   };
 }, [lazyState.page, lazyState.rows, carteiraSelecionada]);
 

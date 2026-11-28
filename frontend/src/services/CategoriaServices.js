@@ -1,4 +1,5 @@
 import BaseService from './BaseServices';
+import { obterSessao } from './authSession';
 
 class CategoriaServices extends BaseService {
   constructor() {
@@ -6,8 +7,7 @@ class CategoriaServices extends BaseService {
   }
 
   async buscarTodos() {
-    const usuarioSalvo = localStorage.getItem('usuario');
-    const usuario = usuarioSalvo? JSON.parse(usuarioSalvo): null;
+    const { usuario } = obterSessao();
 
     return this.api.get('/categorias', {params: {usuarioId: usuario?.id}});
   }

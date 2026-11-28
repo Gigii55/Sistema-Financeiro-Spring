@@ -1,3 +1,4 @@
+import useAuth from '../services/useAuth';
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,8 +14,7 @@ const formularioInicial = {nome: '',tipo: 'DESPESA', icone: 'pi pi-tag', cor: '#
 export default function Categorias() {
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const usuarioId = usuario?.id;
 
   const [categorias, setCategorias] = useState([]);

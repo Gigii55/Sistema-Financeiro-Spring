@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { restaurarAutenticacao } from './configs/axiosConfig';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Cadastro from './pages/Cadastro.jsx';
 import Codigo from './pages/Codigo.jsx';
@@ -12,6 +14,8 @@ import Carteiras from './pages/Carteiras.jsx';
 import Perfil from './pages/Perfil.jsx';
 
 function App() {
+  useEffect(restaurarAutenticacao, []);
+
   return (
     <BrowserRouter>
     <Routes>

@@ -1,23 +1,14 @@
 import api from '../configs/axiosConfig';
 
-function obterUsuarioId() {
-    const usuarioSalvo = localStorage.getItem('usuario');
-    const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
-    return usuario?.id;
-}
-
 class TransacaoService {
 
     async buscarTodos() {
-        return api.get('/transacoes', {
-            params: { usuarioId: obterUsuarioId() }
-        });
+        return api.get('/transacoes');
     }
 
     async buscarPaginado(pagina, tamanho = 4, carteiraId = '') {
         return api.get('/transacoes/paginado', {
             params: {
-                usuarioId: obterUsuarioId(),
                 carteiraId: carteiraId || undefined,
                 page: pagina,
                 size: tamanho,
@@ -29,7 +20,6 @@ class TransacaoService {
     async buscarPorTipo(tipo) {
         return api.get('/transacoes/filtro', {
             params: {
-                usuarioId: obterUsuarioId(),
                 tipo
             }
         });
@@ -38,7 +28,6 @@ class TransacaoService {
     async buscarPorCategoria(categoriaId) {
         return api.get('/transacoes/filtro-categoria', {
             params: {
-                usuarioId: obterUsuarioId(),
                 categoriaId
             }
         });
@@ -47,7 +36,6 @@ class TransacaoService {
     async buscarPorPeriodo(dataInicio, dataFim) {
         return api.get('/transacoes/filtro-periodo', {
             params: {
-                usuarioId: obterUsuarioId(),
                 dataInicio,
                 dataFim
             }
@@ -55,9 +43,7 @@ class TransacaoService {
     }
 
     async inserir(payload) {
-        return api.post('/transacoes', payload, {
-            params: { usuarioId: obterUsuarioId() }
-        });
+        return api.post('/transacoes', payload);
     }
 
     async remover(id) {

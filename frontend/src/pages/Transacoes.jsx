@@ -1,3 +1,4 @@
+import useAuth from '../services/useAuth';
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,8 +17,7 @@ const categoriaService = new CategoriaServices();
 export default function Transacoes() {
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const usuarioId = usuario?.id;
 
   const [carteiras, setCarteiras] = useState([]);
