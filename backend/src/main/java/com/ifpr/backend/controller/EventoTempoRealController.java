@@ -12,7 +12,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.ifpr.backend.service.AutenticacaoService;
 import com.ifpr.backend.service.EventoTempoRealService;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/eventos")
@@ -25,9 +24,9 @@ public class EventoTempoRealController {
   private AutenticacaoService autenticacaoService;
 
   @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  public SseEmitter conectar(HttpServletRequest request) {
+  public SseEmitter conectar() {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return service.conectar(usuarioId);
   }

@@ -19,7 +19,6 @@ import com.ifpr.backend.entity.ConviteCarteira;
 import com.ifpr.backend.service.AutenticacaoService;
 import com.ifpr.backend.service.ConviteCarteiraService;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/convites")
@@ -32,23 +31,23 @@ public class ConviteCarteiraController {
   private AutenticacaoService autenticacaoService;
 
   @PostMapping("/carteira/{carteiraId}")
-  public ConviteCarteira enviarConvite(@PathVariable UUID carteiraId,@RequestBody Map<String, String> dados,HttpServletRequest request) {
-    Long usuarioId = autenticacaoService.usuarioId(request);
+  public ConviteCarteira enviarConvite(@PathVariable UUID carteiraId,@RequestBody Map<String, String> dados) {
+    Long usuarioId = autenticacaoService.usuarioId();
     return service.enviarConvite(carteiraId, dados.get("email"), usuarioId);
   }
 
   @GetMapping("/pendentes")
-  public List<ConviteCarteira> listarPendentes(HttpServletRequest request) {
+  public List<ConviteCarteira> listarPendentes() {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return service.listarPendentes(usuarioId);
   }
 
   @PostMapping("/{id}/aceitar")
-  public ResponseEntity<Void> aceitar(@PathVariable Long id, HttpServletRequest request) {
+  public ResponseEntity<Void> aceitar(@PathVariable Long id) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     service.aceitarConvite(id, usuarioId);
 
@@ -56,9 +55,9 @@ public class ConviteCarteiraController {
   }
 
   @PostMapping("/{id}/recusar")
-  public ResponseEntity<Void> recusar(@PathVariable Long id, HttpServletRequest request) {
+  public ResponseEntity<Void> recusar(@PathVariable Long id) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     service.recusarConvite(id, usuarioId);
 

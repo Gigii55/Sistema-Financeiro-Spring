@@ -25,7 +25,6 @@ import com.ifpr.backend.entity.enums.TipoTransacao;
 import com.ifpr.backend.service.AutenticacaoService;
 import com.ifpr.backend.service.TransacaoService;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -39,60 +38,59 @@ public class TransacaoController {
   private AutenticacaoService autenticacaoService;
 
   @PostMapping
-  public Transacao inserir(@Valid @RequestBody Transacao transacao, HttpServletRequest request) {
-    return service.inserir(transacao, autenticacaoService.usuarioId(request));
+  public Transacao inserir(@Valid @RequestBody Transacao transacao) {
+    return service.inserir(transacao, autenticacaoService.usuarioId());
   }
 
   @PutMapping
-  public Transacao alterar(@Valid @RequestBody Transacao transacao, HttpServletRequest request) {
-    return service.alterar(transacao, autenticacaoService.usuarioId(request));
+  public Transacao alterar(@Valid @RequestBody Transacao transacao) {
+    return service.alterar(transacao, autenticacaoService.usuarioId());
   }
 
   @GetMapping
-  public List<Transacao> listarTodos(HttpServletRequest request) {
-    return service.listarTodos(autenticacaoService.usuarioId(request));
+  public List<Transacao> listarTodos() {
+    return service.listarTodos(autenticacaoService.usuarioId());
   }
 
   @GetMapping("/{id}")
-  public Transacao buscarPorId(@PathVariable Long id, HttpServletRequest request) {
-    return service.buscarPorId(id, autenticacaoService.usuarioId(request));
+  public Transacao buscarPorId(@PathVariable Long id) {
+    return service.buscarPorId(id, autenticacaoService.usuarioId());
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> remover(@PathVariable Long id, HttpServletRequest request) {
-    service.remover(id, autenticacaoService.usuarioId(request));
+  public ResponseEntity<Void> remover(@PathVariable Long id) {
+    service.remover(id, autenticacaoService.usuarioId());
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/filtro")
-  public ResponseEntity<List<Transacao>> buscarPorTipo( @RequestParam TipoTransacao tipo, HttpServletRequest request) {
+  public ResponseEntity<List<Transacao>> buscarPorTipo( @RequestParam TipoTransacao tipo) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPorTipo(usuarioId, tipo));
   }
 
   @GetMapping("/filtro-categoria")
-  public ResponseEntity<List<Transacao>> buscarPorCategoria(@RequestParam Long categoriaId,HttpServletRequest request) {
+  public ResponseEntity<List<Transacao>> buscarPorCategoria(@RequestParam Long categoriaId) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPorCategoria(usuarioId, categoriaId));
   }
 
   @GetMapping("/filtro-periodo")
-  public ResponseEntity<List<Transacao>> buscarPorPeriodo(@RequestParam LocalDate dataInicio,@RequestParam LocalDate dataFim,
-    HttpServletRequest request) {
+  public ResponseEntity<List<Transacao>> buscarPorPeriodo(@RequestParam LocalDate dataInicio,@RequestParam LocalDate dataFim) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPorPeriodo(usuarioId, dataInicio, dataFim));
   }
 
   @GetMapping("/paginado")
-  public ResponseEntity<Page<Transacao>> buscarPaginado(@RequestParam(required = false) UUID carteiraId,Pageable pageable, HttpServletRequest request) {
+  public ResponseEntity<Page<Transacao>> buscarPaginado(@RequestParam(required = false) UUID carteiraId,Pageable pageable) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPaginado(usuarioId, carteiraId, pageable));
   }

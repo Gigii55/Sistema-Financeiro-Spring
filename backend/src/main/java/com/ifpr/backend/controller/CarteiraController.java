@@ -19,7 +19,6 @@ import com.ifpr.backend.entity.Carteira;
 import com.ifpr.backend.service.AutenticacaoService;
 import com.ifpr.backend.service.CarteiraService;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -33,27 +32,27 @@ public class CarteiraController {
   private AutenticacaoService autenticacaoService;
 
   @PostMapping
-  public Carteira inserir(@Valid @RequestBody Carteira carteira, HttpServletRequest request) {
-    return service.inserir(carteira, autenticacaoService.usuarioId(request));
+  public Carteira inserir(@Valid @RequestBody Carteira carteira) {
+    return service.inserir(carteira, autenticacaoService.usuarioId());
   }
 
   @PutMapping
-  public Carteira alterar(@Valid @RequestBody Carteira carteira, HttpServletRequest request) {
-    return service.alterar(carteira, autenticacaoService.usuarioId(request));
+  public Carteira alterar(@Valid @RequestBody Carteira carteira) {
+    return service.alterar(carteira, autenticacaoService.usuarioId());
   }
 
   @GetMapping
-  public List<Carteira> listarTodos(HttpServletRequest request) {
-    return service.listarTodos(autenticacaoService.usuarioId(request));
+  public List<Carteira> listarTodos() {
+    return service.listarTodos(autenticacaoService.usuarioId());
   }
 
   @GetMapping("/{id}")
-  public Carteira buscarPorId(@PathVariable UUID id, HttpServletRequest request) {
-    return service.buscarPorId(id, autenticacaoService.usuarioId(request));
+  public Carteira buscarPorId(@PathVariable UUID id) {
+    return service.buscarPorId(id, autenticacaoService.usuarioId());
   }
 
   @DeleteMapping("/{id}")
-  public void remover(@PathVariable UUID id, HttpServletRequest request) {
-    service.remover(id, autenticacaoService.usuarioId(request));
+  public void remover(@PathVariable UUID id) {
+    service.remover(id, autenticacaoService.usuarioId());
   }
 }

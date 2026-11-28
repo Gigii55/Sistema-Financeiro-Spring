@@ -17,7 +17,6 @@ import com.ifpr.backend.entity.CarteiraMembro;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.service.AutenticacaoService;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/carteira-membros")
@@ -31,10 +30,9 @@ public class CarteiraMembroController {
 
   @GetMapping("/carteira/{carteiraId}")
   public List<CarteiraMembro> buscarMembrosDaCarteira(
-      @PathVariable UUID carteiraId,
-      HttpServletRequest request) {
+      @PathVariable UUID carteiraId) {
 
-    Long usuarioId = autenticacaoService.usuarioId(request);
+    Long usuarioId = autenticacaoService.usuarioId();
 
     boolean participa = repository.findByCarteiraIdAndUsuarioId(
       carteiraId,

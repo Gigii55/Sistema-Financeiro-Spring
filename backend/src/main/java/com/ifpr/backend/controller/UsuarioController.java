@@ -3,7 +3,10 @@ package com.ifpr.backend.controller;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import com.ifpr.backend.service.AutenticacaoService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,17 +17,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import jakarta.servlet.http.HttpServletRequest;
 import com.ifpr.backend.dto.AlterarSenhaDTO;
 import com.ifpr.backend.entity.Usuario;
 import com.ifpr.backend.service.UsuarioService;
 
 import jakarta.validation.Valid;
-
-import org.springframework.http.ResponseEntity;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/usuarios")
@@ -32,6 +31,9 @@ public class UsuarioController {
 
     @Autowired
     private UsuarioService service;
+
+    @Autowired
+    private AutenticacaoService autenticacao;
 
         @PostMapping
         public ResponseEntity<?> inserir(@Valid @RequestBody Usuario usuario) {
@@ -62,32 +64,38 @@ public class UsuarioController {
     }
     
     
-@PostMapping("/login")
-public ResponseEntity<?> login(@RequestBody Usuario dados, HttpServletRequest request) {
+// O cabeçalho exige preflight CORS em chamadas de outra origem e protege as rotas com cookie.
+@PostMapping(value = "/login", headers = "X-Auth-Request=1")
+public ResponseEntity<?> login(@RequestBody Usuario dados,
+        @CookieValue(name = AutenticacaoService.REFRESH_COOKIE, required = false) String anterior) {
+    Usuario usuario = service.login(dados.getEmail(), dados.getSenha());
+    if (usuario == null) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("E-mail ou senha inválidos.");
+    }
 
-  Usuario usuario = service.login(dados.getEmail(), dados.getSenha());
-
-  if (usuario == null) {
-    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("E-mail ou senha inválidos.");
-  }
-
-  request.getSession(true);
-  request.changeSessionId();
-  request.getSession(false).setAttribute("usuarioId", usuario.getId());
-
-  return ResponseEntity.ok(usuario);
+    autenticacao.revogar(anterior);
+    String refresh = autenticacao.iniciar(usuario);
+    return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .header(HttpHeaders.SET_COOKIE, autenticacao.cookie(refresh).toString())
+            .body(autenticacao.renovar(refresh));
 }
 
-@PostMapping("/logout")
-public ResponseEntity<Void> logout(HttpServletRequest request) {
+@PostMapping(value = "/refresh", headers = "X-Auth-Request=1")
+public ResponseEntity<AutenticacaoService.RespostaAutenticacao> refresh(
+        @CookieValue(name = AutenticacaoService.REFRESH_COOKIE, required = false) String refresh) {
+    return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(autenticacao.renovar(refresh));
+}
 
-  var sessao = request.getSession(false);
-
-  if (sessao != null) {
-    sessao.invalidate();
-  }
-
-  return ResponseEntity.noContent().build();
+@PostMapping(value = "/logout", headers = "X-Auth-Request=1")
+public ResponseEntity<Void> logout(
+        @CookieValue(name = AutenticacaoService.REFRESH_COOKIE, required = false) String refresh) {
+    autenticacao.revogar(refresh);
+    return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, autenticacao.cookie(null).toString())
+            .build();
 }
 
 @PutMapping("/senha")
