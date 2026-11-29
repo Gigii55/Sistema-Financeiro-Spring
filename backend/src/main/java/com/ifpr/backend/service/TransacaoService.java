@@ -19,6 +19,7 @@ import com.ifpr.backend.entity.Categoria;
 import com.ifpr.backend.entity.Transacao;
 import com.ifpr.backend.entity.Usuario;
 import com.ifpr.backend.entity.enums.PapelCarteira;
+import com.ifpr.backend.entity.enums.PerfilUsuario;
 import com.ifpr.backend.entity.enums.TipoTransacao;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.repository.CarteiraRepository;
@@ -43,16 +44,21 @@ public class TransacaoService {
 
   @Autowired
   private CategoriaRepository categoriaRepository;
+    @Autowired
+  private UsuarioService user;
+
+  @Autowired
+  private AutenticacaoService autenticacao;
 
   @Autowired
   private EventoTempoRealService eventoTempoRealService;
 
   private void verificarPermissao(UUID carteiraId, Long usuarioId, boolean editar) {
-
+    Usuario usuario = user.buscarPorId(autenticacao.usuarioId());
     Carteira carteira = carteiraRepository.findById(carteiraId)
       .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."));
 
-    if (carteira.getDono().getId() == usuarioId) {
+    if (carteira.getDono().getId() == usuarioId || usuario.getPerfil().equals(PerfilUsuario.ADMIN)) {
       return;
     }
 
@@ -82,20 +88,20 @@ public class TransacaoService {
 
   @Transactional
   public Transacao inserir(Transacao transacao, Long usuarioId) {
-
-    if (transacao.getCarteira() == null || transacao.getCarteira().getId() == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe uma carteira.");
+    Usuario usuario = user.buscarPorId(usuarioId);
+    
+     if (transacao.getCarteira() == null || transacao.getCarteira().getId() == null) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe uma carteira.");
     }
 
-    UUID carteiraId = transacao.getCarteira().getId();
+    if (autenticacao.usuarioId().equals(usuarioId) || usuario.getPerfil().equals(PerfilUsuario.ADMIN )){
+
+         UUID carteiraId = transacao.getCarteira().getId();
 
     verificarPermissao(carteiraId, usuarioId, true);
 
     Carteira carteira = carteiraRepository.findById(carteiraId)
-      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."));
-
-    Usuario usuario = usuarioRepository.findById(usuarioId)
-      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."));   
 
     transacao.setId(null);
     transacao.setCarteira(carteira);
@@ -107,10 +113,32 @@ public class TransacaoService {
     eventoTempoRealService.notificarCarteira(carteiraId);
 
     return transacaoSalva;
+
+       
+    }
+    else {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "acesso negado");
+    }
+  
+
+   
   }
 
   public List<Transacao> listarTodos(Long usuarioId) {
-    return repository.buscarTransacoesDoUsuario(usuarioId);
+
+    Usuario usuario = user.buscarPorId(autenticacao.usuarioId());
+    
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN)){
+      return repository.findAll();
+    }
+
+    if (usuario.getId() == usuarioId){
+          return repository.buscarTransacoesDoUsuario(usuarioId);
+    }
+    
+    else {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "aceso negado");
+    }
   }
 
   public Transacao buscarPorId(Long id, Long usuarioId) {
@@ -125,6 +153,7 @@ public class TransacaoService {
 
   @Transactional
   public void remover(Long id, Long usuarioId) {
+
 
     Transacao transacao = buscarPorId(id, usuarioId);
 
@@ -164,19 +193,39 @@ public class TransacaoService {
   }
 
   public List<Transacao> buscarPorTipo(Long usuarioId, TipoTransacao tipo) {
+  
+    Usuario usuario = user.buscarPorId(usuarioId);
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN)){
+      return repository.findByTipo(tipo);
+    }
     return repository.buscarPorTipo(usuarioId, tipo);
   }
 
   public List<Transacao> buscarPorCategoria(Long usuarioId, Long categoriaId) {
+    Usuario usuario = user.buscarPorId(usuarioId);
+    if(usuario.getPerfil().equals(PerfilUsuario.ADMIN)){
+      return repository.findByCategoriaId(categoriaId);
+    }
     return repository.buscarPorCategoria(usuarioId, categoriaId);
   }
 
   public List<Transacao> buscarPorPeriodo(Long usuarioId, LocalDate dataInicio, LocalDate dataFim) {
+    Usuario usuario = user.buscarPorId(usuarioId);
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN)){
+      return repository.findByDataBetween(dataInicio, dataFim);
+    }
     return repository.buscarPorPeriodo(usuarioId, dataInicio, dataFim);
   }
 
   public Page<Transacao> buscarPaginado(Long usuarioId, UUID carteiraId, Pageable pageable) {
+    Usuario usuario = user.buscarPorId(usuarioId);
 
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN) && carteiraId != null ){
+      return repository.findByCarteiraId(carteiraId, pageable);
+    }
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN) && carteiraId == null){
+      return repository.findAll(pageable);
+    }
     if (carteiraId != null) {
       verificarPermissao(carteiraId, usuarioId, false);
       return repository.buscarPaginadoPorCarteira(usuarioId, carteiraId, pageable);
