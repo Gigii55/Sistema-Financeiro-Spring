@@ -63,9 +63,7 @@ public class UsuarioController {
         service.remover(id);
     }
     
-    
-// O cabeçalho exige preflight CORS em chamadas de outra origem e protege as rotas com cookie.
-@PostMapping(value = "/login", headers = "X-Auth-Request=1")
+    @PostMapping(value = "/login", headers = "X-Auth-Request=1")
 public ResponseEntity<?> login(@RequestBody Usuario dados,
         @CookieValue(name = AutenticacaoService.REFRESH_COOKIE, required = false) String anterior) {
     Usuario usuario = service.login(dados.getEmail(), dados.getSenha());

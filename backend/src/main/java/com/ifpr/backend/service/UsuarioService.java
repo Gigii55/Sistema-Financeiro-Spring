@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import com.ifpr.backend.entity.Carteira;
 import com.ifpr.backend.entity.Usuario;
+import com.ifpr.backend.entity.enums.PerfilUsuario;
+import com.ifpr.backend.entity.enums.TipoTransacao;
 import com.ifpr.backend.repository.CarteiraRepository;
 import com.ifpr.backend.repository.UsuarioRepository;
 
@@ -24,7 +26,10 @@ public class UsuarioService {
     private UsuarioRepository repository;
 
     @Autowired
-    private CarteiraService carteiraService;
+    private CarteiraService carteiraService; 
+
+    @Autowired 
+    private AutenticacaoService autenticacao;
 
     @Autowired
     private CarteiraRepository carteiraRepository;
@@ -33,7 +38,10 @@ public class UsuarioService {
     private PasswordEncoder passwordEncoder;
 
     public Usuario inserir(Usuario usuario) {
+
         usuario.setSenha(codificarSenha(credencialDeCadastro(usuario)));
+        usuario.setPerfil(PerfilUsuario.USUARIO);
+        usuario.setId(0);
 
         Usuario usuarioSalvo = repository.save(usuario);
 
@@ -48,17 +56,30 @@ public class UsuarioService {
     }
 
     public List<Usuario> listarTodos() {
-        return repository.findAll();
+        Usuario user = buscarPorId(autenticacao.usuarioId());
+        if (user.getPerfil() == PerfilUsuario.ADMIN) {
+        List<Usuario> lista = repository.findAll();
+            return lista;
+        }   
+        else {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "acesso negado");
+        }   
     }
 
     public Usuario buscarPorId(Long id) {
-        return repository.findById(id).orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
+        Usuario user = repository.findById(autenticacao.usuarioId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário não autenticado"));
+            if (user.getPerfil() == PerfilUsuario.ADMIN || user.getId() == id) {
+                return repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));}
+            else {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "acesso negado");
+            }
     }
 
     public void remover(Long id) {
         Usuario usuario = buscarPorId(id);
         repository.delete(usuario);
-    }
+        }   
+    
 
     public Usuario alterar(Usuario usuario) {
         
@@ -97,12 +118,17 @@ public class UsuarioService {
     @Transactional
     public boolean alterarSenha(String email, String senhaAtual, String novaSenha) {
 
+        Usuario user = buscarPorId(autenticacao.usuarioId());
+
         Usuario usuario = repository.buscarParaAutenticacao(email).orElse(null);
 
         if (usuario == null) {
             return false;
         }
 
+        if (user.getId() == usuario.getId() || user.getPerfil() == PerfilUsuario.ADMIN){
+
+        
         if (!senhaCorreta(senhaAtual, usuario.getSenha())) {
             return false;
         }
@@ -111,6 +137,10 @@ public class UsuarioService {
         repository.save(usuario);
 
         return true;
+    }
+    else{
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "acesso negado");
+    }
     }
 
     private String credencialDeCadastro(Usuario usuario) {
@@ -146,8 +176,9 @@ public class UsuarioService {
     }
 
     public Usuario alterarNome(Long id, String nome) {
+
     if (nome == null || nome.isBlank() || nome.trim().length() > 100) {
-        throw new IllegalArgumentException("Nome inválido.");
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nome inválido.");
     }
 
     Usuario usuario = buscarPorId(id);
