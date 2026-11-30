@@ -13,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import com.ifpr.backend.repository.UsuarioRepository;
 
 @Configuration
 public class SecurityConfig {
@@ -22,8 +23,11 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AutenticacaoService autenticacao) throws Exception {
+   @Bean
+SecurityFilterChain securityFilterChain(
+    HttpSecurity http,
+    AutenticacaoService autenticacao,
+    UsuarioRepository usuarioRepository) throws Exception {
         return http.cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .logout(logout -> logout.disable())
@@ -32,11 +36,18 @@ public class SecurityConfig {
                         (request, response, exception) -> response.setStatus(401)))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/usuarios", "/usuarios/login",
-                                "/usuarios/logout", "/usuarios/refresh",
-                                "/recuperacao-senha/solicitar", "/recuperacao-senha/redefinir").permitAll()
+                        .requestMatchers(HttpMethod.POST, 
+                        "/usuarios",
+                         "/usuarios/login",
+                        "/usuarios/logout", 
+                        "/usuarios/refresh",
+                        "/recuperacao-senha/solicitar", 
+                        "/recuperacao-senha/redefinir"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/usuarios").hasRole("ADMIN")
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(autenticacao), UsernamePasswordAuthenticationFilter.class)
-                .build();
+                        .addFilterBefore(
+                                        new JwtAuthenticationFilter(autenticacao, usuarioRepository),
+                                                 UsernamePasswordAuthenticationFilter.class)
     }
 }
