@@ -15,10 +15,27 @@ import { formatarData, formatarMoeda } from './js/formatadores';
 import Sidebar from '../components/Sidebar';
 import TransacaoService from '../services/TransacaoService';
 import CarteiraServices from '../services/CarteiraServices';
+import AnaliseFinanceiraService from '../services/AnaliseFinanceiraService';
 import './style/Dashboard.css';
 
 const transacaoService = new TransacaoService();
 const carteiraService = new CarteiraServices();
+const analiseFinanceiraService = new AnaliseFinanceiraService();
+
+function formatarDataLocal(data) {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+function ResultadoAnalise({ texto }) {
+  const secoes = texto.split(/^##\s+/m).map((secao) => secao.trim()).filter(Boolean);
+  return <div className="ia-resultado">{secoes.map((secao) => {
+    const [titulo, ...conteudo] = secao.split('\n');
+    return <div className="ia-secao" key={titulo}><h3>{titulo}</h3><p>{conteudo.join('\n').trim()}</p></div>;
+  })}</div>;
+}
 
 function Dashboard() {
 
@@ -37,6 +54,14 @@ function Dashboard() {
   const [dataFim, setDataFim] = useState('');
   const [carteiras, setCarteiras] = useState([]);
   const [carteiraSelecionada, setCarteiraSelecionada] = useState('');
+  const hoje = new Date();
+  const [periodoIA, setPeriodoIA] = useState({
+    dataInicio: formatarDataLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+    dataFim: formatarDataLocal(hoje)
+  });
+  const [analiseIA, setAnaliseIA] = useState(null);
+  const [carregandoIA, setCarregandoIA] = useState(false);
+  const [erroIA, setErroIA] = useState('');
 
 useEffect(() => {
   async function carregarCarteiras() {
@@ -170,7 +195,6 @@ useEffect(() => {
 
   async function limparFiltros() {
     setFiltroTipo('');
-    setFiltroCategoria('');
     setDataInicio('');
     setDataFim('');
 
@@ -220,6 +244,25 @@ useEffect(() => {
     } catch (e) { console.error(e); }
 
      finally { setCarregando(false); }
+  }
+
+  async function analisarFinancas() {
+    setErroIA('');
+    setCarregandoIA(true);
+    try {
+      const resposta = await analiseFinanceiraService.analisar({
+        carteiraId: carteiraSelecionada || null,
+        dataInicio: periodoIA.dataInicio,
+        dataFim: periodoIA.dataFim
+      });
+      setAnaliseIA(resposta.data);
+    } catch (erro) {
+      console.error('Erro ao gerar análise financeira:', erro);
+      setErroIA(erro.response?.data?.message || erro.response?.data?.detail ||
+        'Não foi possível gerar a análise financeira. Tente novamente mais tarde.');
+    } finally {
+      setCarregandoIA(false);
+    }
   }
 
 const transacoesFiltradas = carteiraSelecionada? transacoes.filter((transacao) =>
@@ -320,6 +363,8 @@ const descricaoTabela = (transacao) => (
 
                 const carteiraId = e.target.value;
                 setCarteiraSelecionada(carteiraId);
+                setAnaliseIA(null);
+                setErroIA('');
 
                 localStorage.setItem( `carteiraSelecionada_${usuario.id}`, carteiraId || 'todas');
                 
@@ -416,6 +461,38 @@ const descricaoTabela = (transacao) => (
             </div>
           </Card>
         </section>
+
+        <Card className="painel painel-ia">
+          <div className="ia-topo">
+            <div>
+              <span className="ia-etiqueta"><i className="pi pi-sparkles" /> INTELIGÊNCIA ARTIFICIAL</span>
+              <h2>Análise financeira com IA</h2>
+              <p>Receba uma leitura dos dados agregados da carteira e do período selecionados.</p>
+            </div>
+            <Button label={carregandoIA ? 'Analisando...' : 'Analisar minhas finanças'}
+              icon={carregandoIA ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'}
+              onClick={analisarFinancas} disabled={carregandoIA} className="ia-botao" />
+          </div>
+          <div className="ia-filtros">
+            <div className="filtro-grupo">
+              <label className="filtro-label" htmlFor="ia-data-inicio">Data inicial</label>
+              <input id="ia-data-inicio" type="date" className="filtro-input" value={periodoIA.dataInicio}
+                max={periodoIA.dataFim} onChange={(e) => { setPeriodoIA((anterior) => ({ ...anterior, dataInicio: e.target.value })); setAnaliseIA(null); }} disabled={carregandoIA} />
+            </div>
+            <div className="filtro-grupo">
+              <label className="filtro-label" htmlFor="ia-data-fim">Data final</label>
+              <input id="ia-data-fim" type="date" className="filtro-input" value={periodoIA.dataFim}
+                min={periodoIA.dataInicio} onChange={(e) => { setPeriodoIA((anterior) => ({ ...anterior, dataFim: e.target.value })); setAnaliseIA(null); }} disabled={carregandoIA} />
+            </div>
+            <div className="ia-carteira-atual">
+              <span>Carteira analisada</span>
+              <strong>{carteiras.find((carteira) => carteira.id === carteiraSelecionada)?.nome || 'Todas as carteiras'}</strong>
+            </div>
+          </div>
+          {erroIA && <div className="mensagem-erro ia-erro">{erroIA}</div>}
+          {analiseIA && <ResultadoAnalise texto={analiseIA.analise} />}
+          <p className="ia-aviso"><i className="pi pi-info-circle" /> Sugestões geradas por inteligência artificial. Elas têm caráter informativo e não constituem aconselhamento financeiro profissional.</p>
+        </Card>
 
         <section className="barra-filtros">
           <div className="filtro-grupo">
