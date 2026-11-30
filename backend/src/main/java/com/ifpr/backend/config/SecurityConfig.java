@@ -49,5 +49,6 @@ SecurityFilterChain securityFilterChain(
                         .addFilterBefore(
                                         new JwtAuthenticationFilter(autenticacao, usuarioRepository),
                                                  UsernamePasswordAuthenticationFilter.class)
+                        .build();
     }
 }

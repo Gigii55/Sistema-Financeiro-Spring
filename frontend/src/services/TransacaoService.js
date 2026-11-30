@@ -49,6 +49,13 @@ class TransacaoService {
     async remover(id) {
         return api.delete(`/transacoes/${id}`);
     }
+
+    async exportarRelatorio(filtros) {
+        return api.get('/transacoes/relatorio', {
+            params: filtros,
+            responseType: 'blob'
+        });
+    }
 }
 
 export default TransacaoService;

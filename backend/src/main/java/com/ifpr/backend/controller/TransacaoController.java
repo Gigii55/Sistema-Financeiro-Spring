@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ import com.ifpr.backend.entity.Transacao;
 import com.ifpr.backend.entity.enums.TipoTransacao;
 import com.ifpr.backend.service.AutenticacaoService;
 import com.ifpr.backend.service.TransacaoService;
+import com.ifpr.backend.service.RelatorioFinanceiroService;
 
 import jakarta.validation.Valid;
 
@@ -36,6 +39,9 @@ public class TransacaoController {
 
   @Autowired
   private AutenticacaoService autenticacaoService;
+
+  @Autowired
+  private RelatorioFinanceiroService relatorioFinanceiroService;
 
   @PostMapping
   public Transacao inserir(@Valid @RequestBody Transacao transacao) {
@@ -93,5 +99,21 @@ public class TransacaoController {
     Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPaginado(usuarioId, carteiraId, pageable));
+  }
+
+  @GetMapping(value = "/relatorio", produces = MediaType.APPLICATION_PDF_VALUE)
+  public ResponseEntity<byte[]> exportarRelatorio(
+      @RequestParam(required = false) UUID carteiraId,
+      @RequestParam(required = false) TipoTransacao tipo,
+      @RequestParam(required = false) Long categoriaId,
+      @RequestParam(required = false) LocalDate dataInicio,
+      @RequestParam(required = false) LocalDate dataFim) {
+    byte[] pdf = relatorioFinanceiroService.gerar(autenticacaoService.usuarioId(), carteiraId, tipo,
+      categoriaId, dataInicio, dataFim);
+
+    return ResponseEntity.ok()
+      .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=relatorio-financeiro.pdf")
+      .contentLength(pdf.length)
+      .body(pdf);
   }
 }

@@ -236,4 +236,39 @@ public class TransacaoService {
 
     return repository.buscarPaginadoDoUsuario(usuarioId, pageable);
   }
+
+  public List<Transacao> buscarParaRelatorio(Long usuarioId, UUID carteiraId, TipoTransacao tipo,
+      Long categoriaId, LocalDate dataInicio, LocalDate dataFim) {
+    Usuario usuario = user.buscarPorId(usuarioId);
+
+    if ((dataInicio == null) != (dataFim == null)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe as datas inicial e final do período.");
+    }
+    if (dataInicio != null && dataInicio.isAfter(dataFim)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A data inicial não pode ser posterior à data final.");
+    }
+    if (carteiraId != null) {
+      verificarPermissao(carteiraId, usuarioId, false);
+    }
+    if (categoriaId != null && !categoriaRepository.existsById(categoriaId)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoria inválida.");
+    }
+
+    boolean administrador = usuario.getPerfil().equals(PerfilUsuario.ADMIN);
+    return repository.buscarParaRelatorio(usuarioId, administrador, carteiraId, tipo, categoriaId,
+      dataInicio, dataFim);
+  }
+
+  public String buscarNomeCarteiraParaRelatorio(UUID carteiraId, Long usuarioId) {
+    verificarPermissao(carteiraId, usuarioId, false);
+    return carteiraRepository.findById(carteiraId)
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."))
+      .getNome();
+  }
+
+  public String buscarNomeCategoriaParaRelatorio(Long categoriaId) {
+    return categoriaRepository.findById(categoriaId)
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoria inválida."))
+      .getNome();
+  }
 }

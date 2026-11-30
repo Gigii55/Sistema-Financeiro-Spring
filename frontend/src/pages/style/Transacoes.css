@@ -75,6 +75,23 @@
   font-size: 1rem;
 }
 
+.transacao-exportar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.transacao-exportar:hover { background: rgba(255, 255, 255, 0.22); }
+
 .transacao-card {
   background: #ffffff;
   border-radius: 20px;
@@ -316,6 +333,11 @@ select.transacao-input {
   padding: 4px;
 }
 
+.relatorio-descricao { margin: 0 0 6px; color: #60736c; line-height: 1.5; }
+.relatorio-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.relatorio-categoria { grid-column: 1 / -1; }
+.relatorio-acoes { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+
 @media (max-width: 768px) {
   .transacao-hero h1 {
     font-size: 2rem;
@@ -357,4 +379,8 @@ select.transacao-input {
   .tipo-botao {
     width: 100%;
   }
+
+  .relatorio-grade { grid-template-columns: 1fr; }
+  .relatorio-categoria { grid-column: auto; }
+  .relatorio-acoes { flex-direction: column-reverse; }
 }
