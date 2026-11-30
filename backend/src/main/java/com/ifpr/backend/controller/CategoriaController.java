@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import com.ifpr.backend.service.AutenticacaoService;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ifpr.backend.entity.Categoria;
@@ -26,6 +26,9 @@ public class CategoriaController {
     @Autowired
     private CategoriaService service;
 
+    @Autowired
+    private AutenticacaoService autenticacao;
+
     @PostMapping
     public Categoria inserir(@Valid @RequestBody Categoria categoria) {
         return service.inserir(categoria);
@@ -37,8 +40,8 @@ public class CategoriaController {
     }
 
    @GetMapping
-    public List<Categoria> listarTodos(@RequestParam Long usuarioId) {
-    return service.listarTodos(usuarioId);
+    public List<Categoria> listarTodos() {
+    return service.listarTodos(autenticacao.usuarioId());
     }
 
     @GetMapping("/{id}")

@@ -15,8 +15,7 @@ import org.springframework.stereotype.Service;
 import com.ifpr.backend.entity.Carteira;
 import com.ifpr.backend.entity.Usuario;
 import com.ifpr.backend.entity.enums.PerfilUsuario;
-import com.ifpr.backend.entity.enums.TipoTransacao;
-import com.ifpr.backend.repository.CarteiraRepository;
+import com.ifpr.backend.repository.TokenRedefinicaoSenhaRepository;
 import com.ifpr.backend.repository.UsuarioRepository;
 
 @Service
@@ -32,11 +31,12 @@ public class UsuarioService {
     private AutenticacaoService autenticacao;
 
     @Autowired
-    private CarteiraRepository carteiraRepository;
+    private TokenRedefinicaoSenhaRepository tokensRedefinicao;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Transactional
     public Usuario inserir(Usuario usuario) {
 
         usuario.setSenha(codificarSenha(credencialDeCadastro(usuario)));
@@ -46,12 +46,9 @@ public class UsuarioService {
         Usuario usuarioSalvo = repository.save(usuario);
 
         Carteira carteira = new Carteira();
-        carteira.setDono(usuarioSalvo);
         carteira.setNome("Minha Carteira");
         carteira.setDescricao("Carteira padrão criada automaticamente no cadastro");
-        carteira.setDono(usuarioSalvo);
-        carteiraService.inserir(carteira);
-        carteiraRepository.save(carteira);
+        carteiraService.criarComDono(carteira, usuarioSalvo.getId());
         return usuarioSalvo;
     }
 
@@ -81,14 +78,18 @@ public class UsuarioService {
         }   
     
 
+    @Transactional
     public Usuario alterar(Usuario usuario) {
         
-        Usuario usuarioBD = buscarPorId(usuario.getId());
+        buscarPorId(usuario.getId());
+        Usuario usuarioBD = repository.buscarPorIdParaAtualizacao(usuario.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
 
         usuarioBD.setNome(usuario.getNome());
         usuarioBD.setEmail(usuario.getEmail());
         usuarioBD.setSenha(codificarSenha(credencialDeCadastro(usuario)));
 
+        tokensRedefinicao.invalidarPendentes(usuarioBD.getId());
         return repository.save(usuarioBD);
     }
 
@@ -133,8 +134,9 @@ public class UsuarioService {
             return false;
         }
 
-        usuario.setSenha(codificarSenha(novaSenha));
+        usuario.setSenha(codificarNovaSenha(novaSenha));
         repository.save(usuario);
+        tokensRedefinicao.invalidarPendentes(usuario.getId());
 
         return true;
     }
@@ -157,6 +159,13 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Senha incompatível com BCrypt.");
         }
         return passwordEncoder.encode(senha);
+    }
+
+    String codificarNovaSenha(String senha) {
+        if (senha == null || senha.isBlank() || senha.length() < 6) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A nova senha deve ter pelo menos 6 caracteres.");
+        }
+        return codificarSenha(senha);
     }
 
     private boolean senhaCorreta(String informada, String armazenada) {

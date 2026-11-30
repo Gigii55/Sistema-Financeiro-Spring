@@ -4,7 +4,7 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,9 +35,9 @@ public class RecuperacaoSenhaController {
 
             return ResponseEntity.ok("Senha redefinida com sucesso.");
         }
-        catch (RuntimeException erro) {
+        catch (ResponseStatusException erro) {
 
-            return ResponseEntity.badRequest().body(erro.getMessage());
+            return ResponseEntity.status(erro.getStatusCode()).body(erro.getReason());
         }
     }
 }

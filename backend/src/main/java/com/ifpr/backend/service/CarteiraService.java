@@ -15,7 +15,6 @@ import com.ifpr.backend.entity.CarteiraMembro;
 import com.ifpr.backend.entity.Usuario;
 import com.ifpr.backend.entity.enums.PapelCarteira;
 import com.ifpr.backend.entity.enums.PerfilUsuario;
-import com.ifpr.backend.entity.enums.TipoTransacao;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.repository.CarteiraRepository;
 import com.ifpr.backend.repository.UsuarioRepository;
@@ -35,11 +34,14 @@ public class CarteiraService {
   @Autowired
   private AutenticacaoService autenticacao;
 
-  @Autowired
-  private UsuarioService user;
 
   @Transactional
   public Carteira inserir(Carteira carteira, Long usuarioId) {
+    buscarUsuarioAutenticado(usuarioId);
+    return criarComDono(carteira, usuarioId);
+  }
+
+  Carteira criarComDono(Carteira carteira, Long usuarioId) {
 
       Usuario dono = usuarioRepository.findById(usuarioId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
 
@@ -56,12 +58,17 @@ public class CarteiraService {
    
   }
 
-  public Carteira inserir(Carteira carteira) {
-    return inserir(carteira, carteira.getDono().getId());
+
+  private Usuario buscarUsuarioAutenticado(Long usuarioId) {
+    if (!autenticacao.usuarioId().equals(usuarioId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+    }
+    return usuarioRepository.findById(usuarioId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário não autenticado."));
   }
 
   public List<Carteira> listarTodos(Long usuarioId) {
-    Usuario usuario = user.buscarPorId(usuarioId);
+    Usuario usuario = buscarUsuarioAutenticado(usuarioId);
 
     if(usuario.getPerfil().equals(PerfilUsuario.ADMIN)){
       return repository.findAll();
@@ -74,7 +81,7 @@ public class CarteiraService {
     }
   }
 
-  public Carteira buscarPorId(UUID id) {
+  private Carteira buscarPorId(UUID id) {
     return repository.findById(id)
 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."));
   }
@@ -82,11 +89,11 @@ public class CarteiraService {
   public Carteira buscarPorId(UUID id, Long usuarioId) {
 
     Carteira carteira = buscarPorId(id);
-    Usuario usuario = user.buscarPorId(usuarioId);
+    Usuario usuario = buscarUsuarioAutenticado(usuarioId);
 
     boolean participa = membroRepository.findByCarteiraIdAndUsuarioId(id,usuarioId).isPresent();
 
-    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN) || carteira.getDono().getId() == autenticacao.usuarioId() || participa) {
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN) || carteira.getDono().getId() == usuarioId || participa) {
       return carteira;
     }
     else {
@@ -97,11 +104,11 @@ public class CarteiraService {
 
   public void remover(UUID id, Long usuarioId) {
 
-    Usuario usuario = user.buscarPorId(usuarioId);
+    Usuario usuario = buscarUsuarioAutenticado(usuarioId);
 
     Carteira carteira = buscarPorId(id);
 
-    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN)|| carteira.getDono().getId() == autenticacao.usuarioId()){
+    if (usuario.getPerfil().equals(PerfilUsuario.ADMIN)|| carteira.getDono().getId() == usuarioId){
         repository.delete(carteira);
     }
     else {
@@ -114,7 +121,7 @@ public class CarteiraService {
   public Carteira alterar(Carteira carteira, Long usuarioId) {
 
     Carteira carteiraBD = buscarPorId(carteira.getId());
-    Usuario usuario = user.buscarPorId(usuarioId);
+    Usuario usuario = buscarUsuarioAutenticado(usuarioId);
 
     if (carteiraBD.getDono().getId() == usuarioId || usuario.getPerfil().equals(PerfilUsuario.ADMIN)) {
         carteiraBD.setNome(carteira.getNome());

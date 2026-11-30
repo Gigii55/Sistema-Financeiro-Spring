@@ -13,6 +13,10 @@ import com.ifpr.backend.entity.Usuario;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> buscarPorIdParaAtualizacao(@Param("id") Long id);
+
     boolean existsByEmail(String email);
 
     Optional<Usuario> findByEmail(String email);

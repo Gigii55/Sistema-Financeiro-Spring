@@ -1,13 +1,43 @@
 package com.ifpr.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.net.URI;
+
+import com.ifpr.backend.dto.AdicionarMembroDTO;
+import com.ifpr.backend.entity.Categoria;
+import com.ifpr.backend.entity.CarteiraMembro;
+import com.ifpr.backend.entity.TokenRedefinicaoSenha;
+import com.ifpr.backend.entity.enums.PapelCarteira;
+import com.ifpr.backend.entity.enums.PerfilUsuario;
+import com.ifpr.backend.entity.enums.TipoTransacao;
+import com.ifpr.backend.repository.CarteiraRepository;
+import com.ifpr.backend.repository.CarteiraMembroRepository;
+import com.ifpr.backend.repository.CategoriaRepository;
+import com.ifpr.backend.repository.TokenRedefinicaoSenhaRepository;
+import com.ifpr.backend.service.CarteiraMembroService;
+import com.ifpr.backend.service.EmailService;
+import org.mockito.ArgumentCaptor;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.server.ResponseStatusException;
 import jakarta.servlet.http.Cookie;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -30,7 +60,10 @@ import org.springframework.boot.test.context.SpringBootTest;
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.datasource.username=sa",
     "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+    "spring.config.import=optional:classpath:sem-configuracao-local.properties",
+    "app.frontend.url=https://frontend.example.test"
 })
 @AutoConfigureMockMvc
 class BackendApplicationTests {
@@ -117,7 +150,7 @@ class BackendApplicationTests {
     private PasswordEncoder encoder;
 
     @Test
-    void migraSenhaLegadaAposLoginValidoEGravaAlteracaoComBCrypt() {
+    void migraSenhaLegadaAposLoginValidoEGravaAlteracaoComBCrypt() throws Exception {
         Usuario usuario = new Usuario();
         usuario.setNome("Usuário de teste");
         usuario.setEmail("legado@example.test");
@@ -132,8 +165,253 @@ class BackendApplicationTests {
         assertThat(encoder.matches("senha-antiga", hash)).isTrue();
         assertThat(service.login(usuario.getEmail(), hash)).isNull();
 
-        assertThat(service.alterarSenha(usuario.getEmail(), "senha-antiga", "senha-nova")).isTrue();
+        String token = login(usuario.getEmail(), "senha-antiga");
+        mvc.perform(put("/usuarios/senha").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"legado@example.test","senhaAtual":"senha-antiga","novaSenha":"senha-nova"}
+                        """))
+                .andExpect(status().isOk());
         assertThat(encoder.matches("senha-nova", usuarios.findById(id).orElseThrow().getSenha())).isTrue();
+    }
+
+
+    @Autowired
+    private CarteiraRepository carteiras;
+
+    @Autowired
+    private CategoriaRepository categorias;
+
+    @Autowired
+    private CarteiraMembroService membros;
+
+    @Autowired
+    private TokenRedefinicaoSenhaRepository tokens;
+
+    @Autowired
+    private CarteiraMembroRepository vinculos;
+
+    @MockitoBean
+    private EmailService emailService;
+
+    @Test
+    void cadastroCriaCarteiraComDonoEProtegeAcessoDeTerceiros() throws Exception {
+        Usuario dono = cadastrar("dono@example.test");
+        Usuario terceiro = cadastrar("terceiro@example.test");
+        var carteira = carteiras.buscarCarteirasDoUsuario(dono.getId()).get(0);
+        String bearerTerceiro = "Bearer " + login(terceiro.getEmail(), "senha-teste");
+        String bearerDono = "Bearer " + login(dono.getEmail(), "senha-teste");
+        mvc.perform(get("/carteira-membros/carteira/{id}", carteira.getId())
+                .header("Authorization", bearerDono))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].papel").value("DONO"));
+        mvc.perform(get("/carteira-membros/carteira/{id}", carteira.getId())
+                .param("usuarioId", Long.toString(dono.getId())).header("Authorization", bearerTerceiro))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/carteiras/{id}", carteira.getId()).header("Authorization", bearerTerceiro))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/transacoes/paginado").param("carteiraId", carteira.getId().toString())
+                .param("usuarioId", Long.toString(dono.getId())).header("Authorization", bearerTerceiro))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/usuarios/{id}", dono.getId()).header("Authorization", bearerTerceiro))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void categoriasUsamUsuarioAutenticadoEPreservamListagemDeAdmin() throws Exception {
+        Usuario dono = cadastrar("categoria-dono@example.test");
+        Usuario terceiro = cadastrar("categoria-outro@example.test");
+        Usuario admin = cadastrar("categoria-admin@example.test");
+        admin.setPerfil(PerfilUsuario.ADMIN);
+        usuarios.save(admin);
+
+        Categoria categoria = new Categoria();
+        categoria.setUsuario(dono);
+        categoria.setNome("Categoria privada");
+        categoria.setTipo(TipoTransacao.DESPESA);
+        categoria.setIcone("tag");
+        categoria.setCor("#123456");
+        categorias.save(categoria);
+
+        mvc.perform(get("/categorias").header("Authorization", "Bearer " + login(dono.getEmail(), "senha-teste")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(categoria.getId()));
+        mvc.perform(get("/categorias").param("usuarioId", Long.toString(dono.getId()))
+                .header("Authorization", "Bearer " + login(terceiro.getEmail(), "senha-teste")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/categorias").header("Authorization", "Bearer " + login(admin.getEmail(), "senha-teste")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(categoria.getId()));
+    }
+
+    @Test
+    void somenteDonoOuAdminGerenciaMembrosEOPapelDonoFicaProtegido() throws Exception {
+        Usuario dono = cadastrar("membros-dono@example.test");
+        Usuario editor = cadastrar("membros-editor@example.test");
+        Usuario admin = cadastrar("membros-admin@example.test");
+        admin.setPerfil(PerfilUsuario.ADMIN);
+        usuarios.save(admin);
+        UUID carteiraId = carteiras.buscarCarteirasDoUsuario(dono.getId()).get(0).getId();
+        AdicionarMembroDTO dados = new AdicionarMembroDTO();
+        dados.setEmail(editor.getEmail());
+        dados.setPapel(PapelCarteira.EDITOR);
+        try {
+            autenticarComo(editor);
+            assertThatThrownBy(() -> membros.adicionarMembro(carteiraId, dados))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("403");
+            autenticarComo(dono);
+            assertThat(membros.adicionarMembro(carteiraId, dados).getPapel()).isEqualTo(PapelCarteira.EDITOR);
+            assertThatThrownBy(() -> membros.alterarPapel(carteiraId, editor.getId(), PapelCarteira.DONO))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
+            autenticarComo(editor);
+            assertThatThrownBy(() -> membros.alterarPapel(carteiraId, editor.getId(), PapelCarteira.VISUALIZADOR))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("403");
+            assertThatThrownBy(() -> membros.removerMembro(carteiraId, dono.getId()))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("403");
+            autenticarComo(admin);
+            assertThat(membros.alterarPapel(carteiraId, editor.getId(), PapelCarteira.VISUALIZADOR).getPapel())
+                    .isEqualTo(PapelCarteira.VISUALIZADOR);
+            assertThatThrownBy(() -> membros.removerMembro(carteiraId, dono.getId()))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("403");
+            membros.removerMembro(carteiraId, editor.getId());
+            autenticarComo(dono);
+            assertThat(membros.buscarMembrosDaCarteira(carteiraId)).hasSize(1);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void recuperacaoArmazenaResumoEConsomeTokenUmaVezMesmoEmParalelo() throws Exception {
+        Usuario usuario = cadastrar("redefinicao@example.test");
+        String bearer = "Bearer " + login(usuario.getEmail(), "senha-teste");
+        String codigo = solicitarLink(usuario.getEmail());
+        var salvo = tokens.findAll().stream()
+                .filter(token -> token.getUsuario().getId() == usuario.getId()).findFirst().orElseThrow();
+        assertThat(salvo.getToken()).hasSize(64).isNotEqualTo(codigo);
+        assertThat(redefinir(codigo, "")).isEqualTo(400);
+
+        var executor = Executors.newFixedThreadPool(2);
+        var largada = new CountDownLatch(1);
+        try {
+            var primeira = executor.submit(() -> {
+                largada.await();
+                return redefinir(codigo, "senha-nova-1");
+            });
+            var segunda = executor.submit(() -> {
+                largada.await();
+                return redefinir(codigo, "senha-nova-2");
+            });
+            largada.countDown();
+            assertThat(List.of(primeira.get(10, TimeUnit.SECONDS), segunda.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 400);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(service.login(usuario.getEmail(), "senha-teste")).isNull();
+        assertThat(redefinir(codigo, "outra-senha")).isEqualTo(400);
+        mvc.perform(get("/carteiras").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void trocaNormalDeSenhaInvalidaLinkJaEmitido() throws Exception {
+        Usuario usuario = cadastrar("invalidate-reset@example.test");
+        String codigo = solicitarLink(usuario.getEmail());
+        String bearer = "Bearer " + login(usuario.getEmail(), "senha-teste");
+        mvc.perform(put("/usuarios/senha").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"invalidate-reset@example.test","senhaAtual":"senha-teste","novaSenha":"senha-nova"}
+                        """))
+                .andExpect(status().isOk());
+        assertThat(redefinir(codigo, "outra-senha")).isEqualTo(400);
+    }
+
+    @Test
+    void rejeitaLinkExpiradoELegadoSemAlterarSenha() throws Exception {
+        Usuario usuario = cadastrar("expirado@example.test");
+        String codigo = solicitarLink(usuario.getEmail());
+        var emitido = tokens.findAll().stream()
+                .filter(token -> token.getUsuario().getId() == usuario.getId()).findFirst().orElseThrow();
+        emitido.setExpiraEm(LocalDateTime.now().minusMinutes(1));
+        tokens.save(emitido);
+        assertThat(redefinir(codigo, "senha-nova")).isEqualTo(400);
+
+        TokenRedefinicaoSenha legado = new TokenRedefinicaoSenha();
+        legado.setUsuario(usuario);
+        legado.setToken(UUID.randomUUID().toString());
+        legado.setExpiraEm(LocalDateTime.now().plusMinutes(10));
+        tokens.save(legado);
+        assertThat(redefinir(legado.getToken(), "senha-nova")).isEqualTo(400);
+        assertThat(service.login(usuario.getEmail(), "senha-teste")).isNotNull();
+    }
+
+    @Test
+    void transacaoExigeEditorOuDonoRealDaCarteira() throws Exception {
+        Usuario dono = cadastrar("transacao-dono@example.test");
+        Usuario outro = cadastrar("transacao-membro@example.test");
+        var carteira = carteiras.buscarCarteirasDoUsuario(dono.getId()).get(0);
+        String bearer = "Bearer " + login(outro.getEmail(), "senha-teste");
+        var vinculo = new CarteiraMembro();
+        vinculo.setUsuario(outro);
+        vinculo.setCarteira(carteira);
+        vinculo.setPapel(PapelCarteira.DONO);
+        vinculo = vinculos.save(vinculo);
+
+        String corpo = """
+                {"carteira":{"id":"%s"},"criadoPor":{"id":%d},"tipo":"RECEITA","valor":12,"data":"2026-01-01"}
+                """.formatted(carteira.getId(), dono.getId());
+        mvc.perform(post("/transacoes").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isForbidden());
+        vinculo.setPapel(PapelCarteira.EDITOR);
+        vinculos.save(vinculo);
+        mvc.perform(post("/transacoes").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.criadoPor.id").value(outro.getId()));
+    }
+
+    private Usuario cadastrar(String email) throws Exception {
+        mvc.perform(post("/usuarios").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nome":"Pessoa de teste","email":"%s","senha":"senha-teste","perfil":"ADMIN"}
+                        """.formatted(email)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("USUARIO"));
+        return usuarios.findByEmail(email).orElseThrow();
+    }
+
+    private String login(String email, String senha) throws Exception {
+        var resposta = mvc.perform(post("/usuarios/login").header("X-Auth-Request", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"%s","senha":"%s"}
+                        """.formatted(email, senha)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return JsonPath.read(resposta.getContentAsString(), "$.accessToken");
+    }
+
+    private void autenticarComo(Usuario usuario) {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(usuario.getId(), null, List.of()));
+    }
+
+    private String solicitarLink(String email) throws Exception {
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/recuperacao-senha/solicitar").contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"email":"%s"}
+                            """.formatted(email))).andExpect(status().isOk());
+        }
+        var link = ArgumentCaptor.forClass(String.class);
+        verify(emailService).enviarRecuperacaoSenha(eq(email), link.capture());
+        URI uri = URI.create(link.getValue());
+        assertThat(uri.getHost()).isEqualTo("frontend.example.test");
+        assertThat(uri.getPath()).isEqualTo("/codigo");
+        return uri.getQuery().substring("token=".length());
+    }
+
+    private int redefinir(String token, String senha) throws Exception {
+        return mvc.perform(post("/recuperacao-senha/redefinir").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"token":"%s","novaSenha":"%s"}
+                        """.formatted(token, senha))).andReturn().getResponse().getStatus();
     }
 
 	@Test

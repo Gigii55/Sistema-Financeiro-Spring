@@ -54,7 +54,10 @@ public class TransacaoService {
   private EventoTempoRealService eventoTempoRealService;
 
   private void verificarPermissao(UUID carteiraId, Long usuarioId, boolean editar) {
-    Usuario usuario = user.buscarPorId(autenticacao.usuarioId());
+    if (!autenticacao.usuarioId().equals(usuarioId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+    }
+    Usuario usuario = user.buscarPorId(usuarioId);
     Carteira carteira = carteiraRepository.findById(carteiraId)
       .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carteira não encontrada."));
 
@@ -65,7 +68,7 @@ public class TransacaoService {
     CarteiraMembro membro = membroRepository.findByCarteiraIdAndUsuarioId(carteiraId, usuarioId)
       .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não participa desta carteira."));
 
-    if (editar && membro.getPapel() != PapelCarteira.DONO && membro.getPapel() != PapelCarteira.EDITOR) {
+    if (editar && membro.getPapel() != PapelCarteira.EDITOR) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem permissão para modificar esta carteira.");
     }
   }

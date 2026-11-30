@@ -36,7 +36,10 @@ public class CategoriaService {
             return repository.findAll();
         }
 
-        return repository.findByUsuarioId(usuarioId);
+        if (usuario.getId() != usuarioId) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+        }
+        return repository.findByUsuarioId(usuario.getId());
     }
 
     public Categoria buscarPorId(Long id) {
