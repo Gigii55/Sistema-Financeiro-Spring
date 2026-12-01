@@ -38,8 +38,9 @@ function Login() {
 
       if (erro.response?.status === 401) {
         setMensagemErro('E-mail ou senha inválidos.');
-      }
-      else {
+      } else if (erro.response?.status === 429) {
+        setMensagemErro('Muitas tentativas. Tente novamente mais tarde.');
+      } else {
         setMensagemErro('Não foi possível conectar ao backend.');
       }
     } 

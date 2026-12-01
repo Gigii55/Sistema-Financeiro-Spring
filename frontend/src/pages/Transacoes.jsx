@@ -105,7 +105,7 @@ export default function Transacoes() {
         setFormData((anterior) => ({...anterior,carteiraId: carteiraInicial}));
 
       } catch (erro) {
-        console.error('Erro ao carregar carteiras ou categorias:', erro);
+        console.error('Erro ao carregar carteiras ou categorias:', erro.response?.status);
         setMensagemErro('Não foi possível carregar os dados.');
       }
     }
@@ -136,7 +136,7 @@ export default function Transacoes() {
       setModalCarteira(false);
 
     } catch (erro) {
-      console.error('Erro ao criar carteira:', erro);
+      console.error('Erro ao criar carteira:', erro.response?.status);
       setErroModal(erro.response?.data?.message || 'Não foi possível criar a carteira.');
     } finally {
       setSalvandoModal(false);
@@ -169,7 +169,7 @@ export default function Transacoes() {
       setModalCategoria(false);
 
     } catch (erro) {
-      console.error('Erro ao criar categoria:', erro);
+      console.error('Erro ao criar categoria:', erro.response?.status);
       setErroModal(erro.response?.data?.message || 'Não foi possível criar a categoria.');
     } finally {
       setSalvandoModal(false);
@@ -217,7 +217,7 @@ export default function Transacoes() {
       navigate('/dashboard');
 
     } catch (erro) {
-      console.error('Erro ao salvar transação:', erro);
+      console.error('Erro ao salvar transação:', erro.response?.status);
 
       setMensagemErro(erro.response?.data?.message ||'Não foi possível salvar a transação.');
 
@@ -252,7 +252,7 @@ export default function Transacoes() {
       window.URL.revokeObjectURL(url);
       setModalRelatorio(false);
     } catch (erro) {
-      console.error('Erro ao gerar relatório:', erro);
+      console.error('Erro ao gerar relatório:', erro.response?.status);
       let mensagem = 'Não foi possível gerar o relatório.';
       if (erro.response?.data instanceof Blob) {
         try {

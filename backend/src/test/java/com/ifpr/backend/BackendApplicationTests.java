@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -128,6 +129,103 @@ class BackendApplicationTests {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/carteiras").header("Authorization", "Bearer " + renovado))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void limitaLoginPorOrigemComResposta429() throws Exception {
+        for (int i = 0; i < 11; i++) {
+            var resposta = mvc.perform(post("/usuarios/login").header("X-Auth-Request", "1")
+                    .header("X-Forwarded-For", "198.51.100." + (i + 1))
+                    .with(request -> {
+                        request.setRemoteAddr("203.0.113.10");
+                        return request;
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"email":"desconhecido@example.test","senha":"senha-errada"}
+                            """));
+            resposta.andExpect(status().is(i < 10 ? 401 : 429));
+            if (i == 10) {
+                resposta.andExpect(header().exists("Retry-After"));
+            }
+        }
+        String email = "limite-isolado@example.test";
+        cadastrar(email);
+        assertThat(login(email, "senha-teste")).isNotBlank();
+    }
+
+    @Test
+    void limitaSolicitacaoEConsumoDeRecuperacaoSeparadamente() throws Exception {
+        for (int i = 0; i < 11; i++) {
+            if (i <= 5) {
+                mvc.perform(post("/recuperacao-senha/solicitar")
+                        .with(request -> {
+                            request.setRemoteAddr("203.0.113.11");
+                            return request;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"desconhecido@example.test"}
+                                """)).andExpect(status().is(i < 5 ? 200 : 429));
+            }
+            mvc.perform(post("/recuperacao-senha/redefinir")
+                    .with(request -> {
+                        request.setRemoteAddr("203.0.113.11");
+                        return request;
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"token":"invalido","novaSenha":"senha-teste"}
+                            """)).andExpect(status().is(i < 10 ? 400 : 429));
+        }
+    }
+
+    @Test
+    void verificaCorsCabecalhosESwaggerSemLiberarApi() throws Exception {
+        mvc.perform(options("/usuarios/refresh")
+                .header("Origin", "https://frontend.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "X-Auth-Request"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://frontend.example.test"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        mvc.perform(options("/usuarios/refresh")
+                .header("Origin", "https://outra-origem.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "X-Auth-Request"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+
+        mvc.perform(get("/swagger-ui.html")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.paths['/usuarios/login'].post.responses['429']").exists())
+                .andExpect(jsonPath("$.paths['/carteiras'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/transacoes/relatorio'].get.responses['200'].content['application/pdf']").exists())
+                .andExpect(jsonPath("$.paths['/eventos'].get.responses['200'].content['text/event-stream']").exists());
+        mvc.perform(get("/carteiras")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void geraPdfEAbreSseParaUsuarioAutenticado() throws Exception {
+        String email = "relatorio-e-eventos@example.test";
+        cadastrar(email);
+        String bearer = "Bearer " + login(email, "senha-teste");
+        var pdf = mvc.perform(get("/transacoes/relatorio").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        var sse = mvc.perform(get("/eventos").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        assertThat(sse.getResponse().getContentAsString()).contains("event:conectado");
     }
 
     @Test
@@ -438,6 +536,10 @@ class BackendApplicationTests {
     private String login(String email, String senha) throws Exception {
         var resposta = mvc.perform(post("/usuarios/login").header("X-Auth-Request", "1")
                 .contentType(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setRemoteAddr("192.0.2." + (1 + Math.floorMod(email.hashCode(), 250)));
+                    return request;
+                })
                 .content("""
                         {"email":"%s","senha":"%s"}
                         """.formatted(email, senha)))
@@ -452,7 +554,12 @@ class BackendApplicationTests {
 
     private String solicitarLink(String email) throws Exception {
         for (int i = 0; i < 2; i++) {
-            mvc.perform(post("/recuperacao-senha/solicitar").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/recuperacao-senha/solicitar")
+                    .with(request -> {
+                        request.setRemoteAddr("198.51.100." + (1 + Math.floorMod(email.hashCode(), 250)));
+                        return request;
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"email":"%s"}
                             """.formatted(email))).andExpect(status().isOk());

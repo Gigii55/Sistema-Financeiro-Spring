@@ -105,7 +105,7 @@ async function carregarCarteiras() {
     setCarteiras(resposta.data);
 
   } catch (error) {
-    console.error('Erro ao buscar carteiras:', error);
+    console.error('Erro ao buscar carteiras:', error.response?.status);
     setErro('Não foi possível carregar suas carteiras.');
 
   } finally {
@@ -121,7 +121,7 @@ async function carregarConvites() {
     setErroNotificacoes('');
 
   } catch (error) {
-    console.error('Erro ao carregar convites:', error);
+    console.error('Erro ao carregar convites:', error.response?.status);
     setErroNotificacoes('Não foi possível consultar os convites.');
   }
 }
@@ -144,7 +144,7 @@ async function carregarConvites() {
       await carregarCarteiras();
 
     } catch (error) {
-      console.error('Erro ao criar carteira:', error);
+      console.error('Erro ao criar carteira:', error.response?.status);
 
       setMensagemErro(error.response?.data?.message || 'Não foi possível criar a carteira.');
 
@@ -165,7 +165,7 @@ async function carregarConvites() {
       await carregarCarteiras();
 
     } catch (error) {
-      console.error('Erro ao excluir carteira:', error);
+      console.error('Erro ao excluir carteira:', error.response?.status);
       setErro('Não foi possível excluir a carteira.');
     }
   }
@@ -204,7 +204,7 @@ async function carregarConvites() {
       }
 
     } catch (error) {
-      console.error('Erro ao responder convite:', error);
+      console.error('Erro ao responder convite:', error.response?.status);
       setErroNotificacoes(error.response?.data?.message ||'Não foi possível responder ao convite.');
 
     } finally {
@@ -227,7 +227,7 @@ async function carregarConvites() {
       setMembros(resposta.data);
 
     } catch (error) {
-      console.error('Erro ao carregar membros:', error);
+      console.error('Erro ao carregar membros:', error.response?.status);
       setErroMembros('Não foi possível carregar os membros da carteira.');
 
     } finally {
@@ -254,7 +254,7 @@ async function carregarConvites() {
       setMensagemConvite('Convite enviado com sucesso!');
 
     } catch (error) {
-      console.error('Erro ao enviar convite:', error);
+      console.error('Erro ao enviar convite:', error.response?.status);
 
       setErroMembros(error.response?.data?.message ||'Não foi possível enviar o convite.');
 

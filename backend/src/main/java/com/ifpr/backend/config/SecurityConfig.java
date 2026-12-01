@@ -1,6 +1,8 @@
 package com.ifpr.backend.config;
 
 import com.ifpr.backend.security.JwtAuthenticationFilter;
+import com.ifpr.backend.security.LimiteAutenticacaoFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import com.ifpr.backend.service.AutenticacaoService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
@@ -29,7 +31,9 @@ SecurityFilterChain securityFilterChain(
     AutenticacaoService autenticacao,
     UsuarioRepository usuarioRepository) throws Exception {
         return http.cors(Customizer.withDefaults())
+                // Rotas com cookie exigem X-Auth-Request e CORS de origens explícitas.
                 .csrf(csrf -> csrf.disable())
+                .headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
                 .logout(logout -> logout.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
@@ -44,8 +48,11 @@ SecurityFilterChain securityFilterChain(
                         "/recuperacao-senha/solicitar", 
                         "/recuperacao-senha/redefinir"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs", "/v3/api-docs/swagger-config", "/v3/api-docs.yaml").permitAll()
                         .requestMatchers(HttpMethod.GET, "/usuarios").hasRole("ADMIN")
                         .anyRequest().authenticated())
+                        .addFilterBefore(new LimiteAutenticacaoFilter(), UsernamePasswordAuthenticationFilter.class)
                         .addFilterBefore(
                                         new JwtAuthenticationFilter(autenticacao, usuarioRepository),
                                                  UsernamePasswordAuthenticationFilter.class)

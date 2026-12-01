@@ -63,10 +63,12 @@ function Codigo() {
     }
     
     catch (erro) {
-      console.error(erro);
-    console.error(erro.response?.data);
-
-      setMensagem(erro.response?.data ||'Não foi possível alterar a senha.');
+      const { status, data } = erro.response || {};
+      if (status === 429) {
+        setMensagem('Muitas tentativas. Tente novamente mais tarde.');
+      } else {
+        setMensagem(typeof data === 'string' && data ? data : 'Não foi possível alterar a senha.');
+      }
     } finally {
       setCarregando(false);
     }

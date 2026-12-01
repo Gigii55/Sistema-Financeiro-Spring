@@ -59,7 +59,7 @@ function Perfil() {
         setTransacoes(resTransacoes.data);
 
       } catch (erro) {
-        console.error('Erro ao carregar perfil:', erro);
+        console.error('Erro ao carregar perfil:', erro.response?.status);
         setErro('Não foi possível carregar todos os dados do perfil.');
       } finally {
         setCarregando(false);
@@ -117,7 +117,7 @@ function Perfil() {
       setModalNome(false);
 
     } catch (erro) {
-      console.error('Erro ao alterar nome:', erro);
+      console.error('Erro ao alterar nome:', erro.response?.status);
       setErroNome('Não foi possível atualizar seu nome.');
     } finally {
       setSalvando(false);

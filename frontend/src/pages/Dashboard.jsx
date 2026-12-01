@@ -61,7 +61,7 @@ useEffect(() => {
       }
 
     } catch (erro) {
-      console.error('Erro ao carregar carteiras:', erro);
+      console.error('Erro ao carregar carteiras:', erro.response?.status);
     }
   }
 
@@ -80,7 +80,7 @@ useEffect(() => {
         setTransacoes(resposta.data);
 
       } catch (erro) {
-        console.error(erro);
+        console.error('Falha na requisição.', erro.response?.status);
         setErro('Não foi possível carregar os dados da dashboard.');
       } finally {
         setCarregando(false);
@@ -107,7 +107,7 @@ useEffect(() => {
       setTotalRegistros(pageData.totalElements);
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
       setErro('Não foi possível carregar os lançamentos.');
     } finally {
       setCarregandoTabela(false);
@@ -146,7 +146,7 @@ useEffect(() => {
 
     } catch (erro) {
       if (ativo) {
-        console.error('Erro ao atualizar Dashboard:', erro);
+        console.error('Erro ao atualizar Dashboard:', erro.response?.status);
       }
     }
   });
@@ -180,7 +180,7 @@ useEffect(() => {
       setTransacoes(resposta.data || resposta);
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
     } 
     finally {
       setCarregando(false);
@@ -199,7 +199,7 @@ useEffect(() => {
 
       setTransacoes(resposta.data || resposta);
 
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('Falha na requisição.', e.response?.status); }
     
     finally { setCarregando(false); }
   }
@@ -215,7 +215,7 @@ useEffect(() => {
 
       setTransacoes(resposta.data || resposta);
 
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('Falha na requisição.', e.response?.status); }
 
      finally { setCarregando(false); }
   }
@@ -258,7 +258,7 @@ const descricaoTabela = (transacao) => (
         setTransacoesPagina(resTabela.data.content);
         setTotalRegistros(resTabela.data.totalElements);
 
-        console.error('Erro ao excluir:', erro);
+        console.error('Erro ao excluir:', erro.response?.status);
         alert('Não foi possível excluir a transação.');
       } finally {
         setCarregandoTabela(false);

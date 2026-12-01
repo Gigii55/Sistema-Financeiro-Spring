@@ -1,6 +1,13 @@
 
 package com.ifpr.backend.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.springdoc.core.annotations.ParameterObject;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +37,7 @@ import com.ifpr.backend.service.RelatorioFinanceiroService;
 
 import jakarta.validation.Valid;
 
+@Tag(name = "Transações")
 @RestController
 @RequestMapping("/transacoes")
 public class TransacaoController {
@@ -43,32 +51,61 @@ public class TransacaoController {
   @Autowired
   private RelatorioFinanceiroService relatorioFinanceiroService;
 
+  @Operation(summary = "Criar transação", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
+  @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content)
+  @ApiResponse(responseCode = "404", description = "Recurso não encontrado", content = @Content)
   @PostMapping
   public Transacao inserir(@Valid @RequestBody Transacao transacao) {
     return service.inserir(transacao, autenticacaoService.usuarioId());
   }
 
+  @Operation(summary = "Atualizar transação", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
+  @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content)
+  @ApiResponse(responseCode = "404", description = "Recurso não encontrado", content = @Content)
   @PutMapping
   public Transacao alterar(@Valid @RequestBody Transacao transacao) {
     return service.alterar(transacao, autenticacaoService.usuarioId());
   }
 
+  @Operation(summary = "Listar transações acessíveis", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
   @GetMapping
   public List<Transacao> listarTodos() {
     return service.listarTodos(autenticacaoService.usuarioId());
   }
 
+  @Operation(summary = "Consultar transação por ID", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content)
+  @ApiResponse(responseCode = "404", description = "Recurso não encontrado", content = @Content)
   @GetMapping("/{id}")
   public Transacao buscarPorId(@PathVariable Long id) {
     return service.buscarPorId(id, autenticacaoService.usuarioId());
   }
 
+  @Operation(summary = "Remover transação", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "204", description = "Operação concluída, sem corpo", content = @Content)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content)
+  @ApiResponse(responseCode = "404", description = "Recurso não encontrado", content = @Content)
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> remover(@PathVariable Long id) {
     service.remover(id, autenticacaoService.usuarioId());
     return ResponseEntity.noContent().build();
   }
 
+  @Operation(summary = "Filtrar por tipo", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
   @GetMapping("/filtro")
   public ResponseEntity<List<Transacao>> buscarPorTipo( @RequestParam TipoTransacao tipo) {
 
@@ -77,6 +114,10 @@ public class TransacaoController {
     return ResponseEntity.ok(service.buscarPorTipo(usuarioId, tipo));
   }
 
+  @Operation(summary = "Filtrar por categoria", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
   @GetMapping("/filtro-categoria")
   public ResponseEntity<List<Transacao>> buscarPorCategoria(@RequestParam Long categoriaId) {
 
@@ -85,6 +126,10 @@ public class TransacaoController {
     return ResponseEntity.ok(service.buscarPorCategoria(usuarioId, categoriaId));
   }
 
+  @Operation(summary = "Filtrar por período", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
   @GetMapping("/filtro-periodo")
   public ResponseEntity<List<Transacao>> buscarPorPeriodo(@RequestParam LocalDate dataInicio,@RequestParam LocalDate dataFim) {
 
@@ -93,14 +138,23 @@ public class TransacaoController {
     return ResponseEntity.ok(service.buscarPorPeriodo(usuarioId, dataInicio, dataFim));
   }
 
+  @Operation(summary = "Listar transações com paginação", security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
   @GetMapping("/paginado")
-  public ResponseEntity<Page<Transacao>> buscarPaginado(@RequestParam(required = false) UUID carteiraId,Pageable pageable) {
+  public ResponseEntity<Page<Transacao>> buscarPaginado(@RequestParam(required = false) UUID carteiraId,@ParameterObject Pageable pageable) {
 
     Long usuarioId = autenticacaoService.usuarioId();
 
     return ResponseEntity.ok(service.buscarPaginado(usuarioId, carteiraId, pageable));
   }
 
+  @Operation(summary = "Exportar relatório em PDF", security = @SecurityRequirement(name = "bearerAuth"), tags = "Relatórios")
+  @ApiResponse(responseCode = "200", description = "Operação concluída", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "401", description = "Credencial ausente ou inválida", content = @Content)
+  @ApiResponse(responseCode = "400", description = "Requisição inválida", content = @Content)
+  @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content)
   @GetMapping(value = "/relatorio", produces = MediaType.APPLICATION_PDF_VALUE)
   public ResponseEntity<byte[]> exportarRelatorio(
       @RequestParam(required = false) UUID carteiraId,
