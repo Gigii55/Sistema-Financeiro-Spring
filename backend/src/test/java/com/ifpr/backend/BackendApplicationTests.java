@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
@@ -33,6 +34,7 @@ import com.ifpr.backend.repository.CategoriaRepository;
 import com.ifpr.backend.repository.TokenRedefinicaoSenhaRepository;
 import com.ifpr.backend.service.CarteiraMembroService;
 import com.ifpr.backend.service.EmailService;
+import com.ifpr.backend.service.TransacaoService;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -63,7 +65,8 @@ import org.springframework.boot.test.context.SpringBootTest;
     "spring.jpa.hibernate.ddl-auto=create-drop",
     "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
     "spring.config.import=optional:classpath:sem-configuracao-local.properties",
-    "app.frontend.url=https://frontend.example.test"
+    "app.frontend.url=https://frontend.example.test",
+    "app.gemini.api-key="
 })
 @AutoConfigureMockMvc
 class BackendApplicationTests {
@@ -366,6 +369,61 @@ class BackendApplicationTests {
         mvc.perform(post("/transacoes").header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.criadoPor.id").value(outro.getId()));
+    }
+
+    @Autowired
+    private TransacaoService transacoes;
+
+    @Test
+    void chatExigeAutenticacaoEValidaMensagemEHistorico() throws Exception {
+        String corpo = "{\"mensagem\":\"Quanto gastei neste mês?\"}";
+        mvc.perform(post("/astro-chat").contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isUnauthorized());
+
+        Usuario usuario = cadastrar("astro-chat@example.test");
+        String bearer = "Bearer " + login(usuario.getEmail(), "senha-teste");
+        mvc.perform(post("/astro-chat").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mensagem\":\"" + "a".repeat(1001) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/astro-chat").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"mensagem":"Quanto gastei?","historico":[{"pergunta":" ","resposta":"ok"}]}
+                    """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/astro-chat").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void consultaDoChatRespeitaVinculoMesmoParaAdministrador() throws Exception {
+        Usuario dono = cadastrar("astro-dono@example.test");
+        Usuario admin = cadastrar("astro-admin@example.test");
+        admin.setPerfil(PerfilUsuario.ADMIN);
+        usuarios.save(admin);
+
+        var carteira = carteiras.buscarCarteirasDoUsuario(dono.getId()).get(0);
+        mvc.perform(post("/transacoes")
+                .header("Authorization", "Bearer " + login(dono.getEmail(), "senha-teste"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"carteira":{"id":"%s"},"criadoPor":{"id":%d},"tipo":"RECEITA","valor":80,"data":"2026-01-10"}
+                    """.formatted(carteira.getId(), dono.getId())))
+                .andExpect(status().isOk());
+
+        LocalDate fim = LocalDate.of(2026, 1, 10);
+        assertThat(transacoes.buscarDasCarteirasDoUsuarioAte(dono.getId(), fim)).hasSize(1);
+        assertThat(transacoes.buscarDasCarteirasDoUsuarioAte(dono.getId(), fim.minusDays(1))).isEmpty();
+        assertThat(transacoes.buscarDasCarteirasDoUsuarioAte(admin.getId(), fim)).isEmpty();
+
+        var vinculo = new CarteiraMembro();
+        vinculo.setUsuario(admin);
+        vinculo.setCarteira(carteira);
+        vinculo.setPapel(PapelCarteira.VISUALIZADOR);
+        vinculo = vinculos.save(vinculo);
+        assertThat(transacoes.buscarDasCarteirasDoUsuarioAte(admin.getId(), fim)).hasSize(1);
+        vinculos.delete(vinculo);
+        assertThat(transacoes.buscarDasCarteirasDoUsuarioAte(admin.getId(), fim)).isEmpty();
     }
 
     private Usuario cadastrar(String email) throws Exception {

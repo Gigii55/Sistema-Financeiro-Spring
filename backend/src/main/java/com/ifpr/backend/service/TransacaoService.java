@@ -259,6 +259,10 @@ public class TransacaoService {
       dataInicio, dataFim);
   }
 
+  public List<Transacao> buscarDasCarteirasDoUsuarioAte(Long usuarioId, LocalDate fim) {
+    return repository.buscarParaRelatorio(usuarioId, false, null, null, null, null, fim);
+  }
+
   public String buscarNomeCarteiraParaRelatorio(UUID carteiraId, Long usuarioId) {
     verificarPermissao(carteiraId, usuarioId, false);
     return carteiraRepository.findById(carteiraId)

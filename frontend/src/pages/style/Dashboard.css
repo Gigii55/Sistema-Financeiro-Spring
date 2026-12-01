@@ -597,23 +597,6 @@
 }
 
 
-.painel-ia { margin-bottom: 1.5rem; border-top: 3px solid var(--cor-secundaria); }
-.ia-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; }
-.ia-topo h2 { margin: 0.35rem 0; color: var(--cor-texto-escuro); font-family: "Playfair Display", serif; }
-.ia-topo p { margin: 0; color: var(--cor-texto-mutado); font-size: 0.82rem; }
-.ia-etiqueta { color: var(--cor-secundaria); font-size: 0.68rem; font-weight: 800; letter-spacing: 1.5px; }
-.ia-botao.p-button { background: var(--cor-secundaria); border-color: var(--cor-secundaria); white-space: nowrap; }
-.ia-botao.p-button:enabled:hover { background: var(--cor-primaria-hover); border-color: var(--cor-primaria-hover); }
-.ia-filtros { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(180px, 1.2fr); gap: 1rem; margin-top: 1.25rem; padding: 1rem; background: #f4f8f6; border-radius: 10px; }
-.ia-carteira-atual { display: flex; flex-direction: column; justify-content: center; padding: 0 0.7rem; }
-.ia-carteira-atual span { color: var(--cor-texto-mutado); font-size: 0.72rem; }
-.ia-carteira-atual strong { margin-top: 0.3rem; color: var(--cor-texto-escuro); font-size: 0.88rem; }
-.ia-erro { margin: 1rem 0 0; }
-.ia-resultado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-top: 1.2rem; }
-.ia-secao { padding: 1rem; background: #f8fbfa; border: 1px solid var(--cor-borda); border-radius: 10px; }
-.ia-secao h3 { margin: 0 0 0.55rem; color: var(--cor-primaria); font-size: 0.92rem; }
-.ia-secao p { margin: 0; color: #4f605a; font-size: 0.8rem; line-height: 1.6; white-space: pre-line; }
-.ia-aviso { display: flex; align-items: flex-start; gap: 0.5rem; margin: 1rem 0 0; color: var(--cor-texto-mutado); font-size: 0.72rem; line-height: 1.45; }
 
 @media (max-width: 600px) {
   .seletor-dashboard {
@@ -682,9 +665,6 @@
   .resultado {
     flex-direction: column;
   }
-  .ia-topo { flex-direction: column; }
-  .ia-botao.p-button { width: 100%; justify-content: center; }
-  .ia-filtros, .ia-resultado { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {

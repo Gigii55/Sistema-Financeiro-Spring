@@ -1,0 +1,134 @@
+.astro-chat {
+  --astro-verde: #0b4332;
+  --astro-borda: #dce6e2;
+  --astro-claro: #eff6f3;
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 1000;
+}
+
+.astro-chat__janela {
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100vw - 2rem));
+  height: min(32rem, calc(100dvh - 2rem));
+  overflow: hidden;
+  border: 1px solid var(--astro-borda);
+  border-radius: 1rem;
+  color: var(--astro-verde);
+  background: white;
+  box-shadow: 0 12px 36px #0b433230;
+}
+
+.astro-chat .astro-chat__abrir,
+.astro-chat__form .p-button,
+.astro-chat__cabecalho {
+  background: var(--astro-verde);
+  border-color: var(--astro-verde);
+  color: white;
+}
+
+.astro-chat .astro-chat__abrir {
+  border-radius: 999px;
+  box-shadow: 0 4px 16px #0b433230;
+}
+
+.astro-chat__cabecalho {
+  display: flex;
+  align-items: center;
+  padding: .35rem .6rem .35rem 1rem;
+}
+
+.astro-chat__cabecalho h2 {
+  margin: 0 auto 0 0;
+  font-size: 1rem;
+}
+
+.astro-chat__cabecalho .p-button {
+  width: 2.65rem;
+  height: 2.65rem;
+  color: white;
+}
+
+.astro-chat__cabecalho .p-button:hover {
+  background: #ffffff26;
+}
+
+.astro-chat__mensagens {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .9rem;
+}
+
+.astro-chat__mensagens p {
+  width: fit-content;
+  max-width: 92%;
+  margin: 0 0 .65rem;
+  padding: .55rem .75rem;
+  border-radius: .75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+
+.astro-chat__mensagens strong {
+  display: block;
+  margin-bottom: .2rem;
+}
+
+.astro-chat__mensagens .astro-chat__usuario {
+  margin-left: auto;
+  background: var(--astro-verde);
+  color: white;
+}
+
+.astro-chat__resposta {
+  background: var(--astro-claro);
+}
+
+.astro-chat__erro {
+  background: #fceeed;
+  color: #8b2727;
+}
+
+.astro-chat__sugestoes {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: .5rem;
+}
+
+.astro-chat__sugestoes .p-button {
+  padding: .5rem .65rem;
+  text-align: left;
+  font-size: .85rem;
+  color: var(--astro-verde);
+  border-color: #74a696;
+}
+
+.astro-chat__form {
+  display: flex;
+  gap: .5rem;
+  padding: .7rem .8rem .35rem;
+  border-top: 1px solid var(--astro-borda);
+}
+
+.astro-chat__form input {
+  flex: 1;
+  min-width: 0;
+  padding: .5rem .65rem;
+  border: 1px solid var(--astro-borda);
+  border-radius: .5rem;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.astro-chat__aviso {
+  display: block;
+  padding: 0 .8rem .65rem;
+  color: #3e5950;
+}
