@@ -13,6 +13,7 @@ import Categorias from './pages/Categorias.jsx';
 import Carteiras from './pages/Carteiras.jsx';
 import Perfil from './pages/Perfil.jsx';
 import AstroChat from './components/AstroChat';
+import PwaStatus from './components/PwaStatus';
 import useAuth from './services/useAuth';
 
 function PaginasAutenticadas() {
@@ -31,6 +32,7 @@ function App() {
 
   return (
     <BrowserRouter>
+    <PwaStatus />
     <Routes>
     <Route path="/" element={<Login />} />
     <Route path="/cadastro" element={<Cadastro />} />

@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { definirSessao, obterSessao } from '../services/authSession';
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+const hostLocal = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
+const baseURL = import.meta.env.VITE_API_URL || `http://${hostLocal}:8080`;
 const api = axios.create({ baseURL });
 const auth = axios.create({
   baseURL,
