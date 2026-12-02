@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -20,10 +21,13 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.net.URI;
 
 import com.ifpr.backend.dto.AdicionarMembroDTO;
+import com.ifpr.backend.entity.Carteira;
 import com.ifpr.backend.entity.Categoria;
+import com.ifpr.backend.entity.Transacao;
 import com.ifpr.backend.entity.CarteiraMembro;
 import com.ifpr.backend.entity.TokenRedefinicaoSenha;
 import com.ifpr.backend.entity.enums.PapelCarteira;
@@ -33,6 +37,7 @@ import com.ifpr.backend.repository.CarteiraRepository;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.repository.CategoriaRepository;
 import com.ifpr.backend.repository.TokenRedefinicaoSenhaRepository;
+import com.ifpr.backend.repository.TransacaoRepository;
 import com.ifpr.backend.service.CarteiraMembroService;
 import com.ifpr.backend.service.EmailService;
 import com.ifpr.backend.service.TransacaoService;
@@ -49,6 +54,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import com.ifpr.backend.security.JwtService;
 import com.jayway.jsonpath.JsonPath;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ifpr.backend.entity.Usuario;
 import com.ifpr.backend.repository.UsuarioRepository;
@@ -226,6 +235,151 @@ class BackendApplicationTests {
                 .andExpect(request().asyncStarted())
                 .andReturn();
         assertThat(sse.getResponse().getContentAsString()).contains("event:conectado");
+    }
+
+    @Autowired
+    private TransacaoRepository registrosFinanceiros;
+
+    @Test
+    @Transactional
+    void relatorioIncluiAmbosOsTiposEAplicaFiltrosSemExporCarteirasPrivadas() throws Exception {
+        Usuario titular = cadastrar("relatorio-titular@example.test");
+        Usuario terceiro = cadastrar("relatorio-terceiro@example.test");
+        Carteira pessoal = carteiras.buscarCarteirasDoUsuario(titular.getId()).get(0);
+        Carteira privada = carteiras.buscarCarteirasDoUsuario(terceiro.getId()).get(0);
+        Carteira compartilhada = new Carteira();
+        compartilhada.setNome("Carteira Compartilhada");
+        compartilhada.setDono(terceiro);
+        compartilhada = carteiras.save(compartilhada);
+        CarteiraMembro vinculo = new CarteiraMembro();
+        vinculo.setCarteira(compartilhada);
+        vinculo.setUsuario(titular);
+        vinculo.setPapel(PapelCarteira.VISUALIZADOR);
+        vinculos.save(vinculo);
+
+        Categoria mercado = new Categoria();
+        mercado.setUsuario(titular);
+        mercado.setNome("Mercado");
+        mercado.setTipo(TipoTransacao.DESPESA);
+        mercado.setIcone("pi pi-tag");
+        mercado.setCor("#44aa8b");
+        mercado = categorias.save(mercado);
+        Categoria salario = new Categoria();
+        salario.setUsuario(titular);
+        salario.setNome("Trabalho");
+        salario.setTipo(TipoTransacao.RECEITA);
+        salario.setIcone("pi pi-tag");
+        salario.setCor("#44aa8b");
+        salario = categorias.save(salario);
+        LocalDate inicio = LocalDate.of(2026, 5, 1);
+        LocalDate fim = inicio.plusDays(3);
+        registrosFinanceiros.saveAll(List.of(
+                registro(pessoal, titular, salario, TipoTransacao.RECEITA, "Salário", "1500.25", inicio),
+                registro(pessoal, titular, null, TipoTransacao.DESPESA, "Despesa sem vínculo", "20.10", fim),
+                registro(pessoal, titular, mercado, TipoTransacao.DESPESA, "Compra no mercado", "180.15", fim),
+                registro(compartilhada, terceiro, null, TipoTransacao.RECEITA, "Receita compartilhada", "200.00", fim),
+                registro(privada, terceiro, null, TipoTransacao.DESPESA, "Despesa privada", "900.00", fim),
+                registro(pessoal, titular, mercado, TipoTransacao.DESPESA, "Despesa fora do período", "999.00", fim.plusDays(1))));
+
+        String bearer = "Bearer " + login(titular.getEmail(), "senha-teste");
+        String geral = textoRelatorio(bearer, get("/transacoes/relatorio")
+                .param("dataInicio", inicio.toString()).param("dataFim", fim.toString()));
+        assertThat(geral).contains("Salário", "Despesa sem vínculo", "Compra no mercado", "Receita compartilhada",
+                "R$ 1.700,25", "R$ 200,25", "R$ 1.500,00", "Sem categoria", "R$ -180,15")
+                .doesNotContain("Despesa privada", "Despesa fora do período");
+
+        String carteiraId = pessoal.getId().toString();
+        String despesas = textoRelatorio(bearer, get("/transacoes/relatorio")
+                .param("carteiraId", carteiraId).param("tipo", "DESPESA")
+                .param("dataInicio", inicio.toString()).param("dataFim", fim.toString()));
+        assertThat(despesas).contains("Compra no mercado", "Despesa sem vínculo", "R$ -200,25")
+                .doesNotContain("Salário", "Receita compartilhada", "Despesa fora do período");
+
+        String receitas = textoRelatorio(bearer, get("/transacoes/relatorio")
+                .param("carteiraId", carteiraId).param("tipo", "RECEITA"));
+        assertThat(receitas).contains("Salário", "R$ 1.500,25").doesNotContain("Receita compartilhada", "Compra no mercado");
+
+        String categoria = textoRelatorio(bearer, get("/transacoes/relatorio")
+                .param("categoriaId", Long.toString(mercado.getId()))
+                .param("dataInicio", inicio.toString()).param("dataFim", fim.toString()));
+        assertThat(categoria).contains("Compra no mercado", "R$ -180,15")
+                .doesNotContain("Despesa sem vínculo", "Despesa fora do período");
+
+        mvc.perform(get("/transacoes/relatorio").header("Authorization", bearer)
+                .param("carteiraId", privada.getId().toString())).andExpect(status().isForbidden());
+        mvc.perform(get("/transacoes/relatorio").header("Authorization", bearer)
+                .param("dataInicio", fim.toString()).param("dataFim", inicio.toString())).andExpect(status().isBadRequest());
+        mvc.perform(get("/transacoes/relatorio").header("Authorization", bearer)
+                .param("dataInicio", inicio.toString())).andExpect(status().isBadRequest());
+        mvc.perform(get("/transacoes/relatorio").header("Authorization", bearer)
+                .param("categoriaId", Long.toString(Long.MAX_VALUE))).andExpect(status().isBadRequest());
+        mvc.perform(get("/transacoes/paginado").header("Authorization", bearer)
+                .param("carteiraId", carteiraId).param("size", "20"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[*].tipo").value(
+                        org.hamcrest.Matchers.hasItems("RECEITA", "DESPESA")));
+    }
+
+    @Test
+    @Transactional
+    void relatorioLongoRepeteCabecalhoEConservaTodasAsTransacoes() throws Exception {
+        Usuario titular = cadastrar("relatorio-longo@example.test");
+        Carteira carteira = carteiras.buscarCarteirasDoUsuario(titular.getId()).get(0);
+        LocalDate dia = LocalDate.of(2026, 5, 1);
+        registrosFinanceiros.saveAll(IntStream.rangeClosed(1, 65)
+                .mapToObj(numero -> registro(carteira, titular, null, TipoTransacao.DESPESA,
+                        "Item %03d".formatted(numero) + " - descrição extensa para testar a quebra de linha na tabela do relatório.",
+                        "10.00", dia))
+                .toList());
+        String bearer = "Bearer " + login(titular.getEmail(), "senha-teste");
+        byte[] pdf = gerarRelatorio(bearer, get("/transacoes/relatorio"));
+        PdfReader leitor = new PdfReader(pdf);
+        try {
+            assertThat(leitor.getNumberOfPages()).isGreaterThan(1);
+            PdfTextExtractor texto = new PdfTextExtractor(leitor);
+            StringBuilder completo = new StringBuilder();
+            for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+                String conteudo = texto.getTextFromPage(pagina);
+                if (conteudo.contains("Item ")) {
+                    assertThat(conteudo).contains("Transações", "Data", "Descrição", "Categoria", "Tipo", "Valor");
+                }
+                completo.append(conteudo);
+            }
+            for (int numero = 1; numero <= 65; numero++) {
+                assertThat(completo.toString()).containsOnlyOnce("Item %03d".formatted(numero));
+            }
+            assertThat(completo.toString()).contains("Resumo por categoria", "R$ -650,00");
+        } finally {
+            leitor.close();
+        }
+    }
+
+    private Transacao registro(Carteira carteira, Usuario autor, Categoria categoria, TipoTransacao tipo,
+            String descricao, String valor, LocalDate dia) {
+        Transacao transacao = new Transacao();
+        transacao.setCarteira(carteira);
+        transacao.setCriadoPor(autor);
+        transacao.setCategoria(categoria);
+        transacao.setTipo(tipo);
+        transacao.setDescricao(descricao);
+        transacao.setValor(new BigDecimal(valor));
+        transacao.setData(dia);
+        return transacao;
+    }
+
+    private byte[] gerarRelatorio(String bearer, MockHttpServletRequestBuilder requisicao) throws Exception {
+        return mvc.perform(requisicao.header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn().getResponse().getContentAsByteArray();
+    }
+
+    private String textoRelatorio(String bearer, MockHttpServletRequestBuilder requisicao) throws Exception {
+        PdfReader leitor = new PdfReader(gerarRelatorio(bearer, requisicao));
+        try {
+            assertThat(leitor.getNumberOfPages()).isEqualTo(1);
+            return new PdfTextExtractor(leitor).getTextFromPage(1).replaceAll("\\s+", " ");
+        } finally {
+            leitor.close();
+        }
     }
 
     @Test

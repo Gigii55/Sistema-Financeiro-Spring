@@ -245,7 +245,10 @@ export default function Transacoes() {
       const url = window.URL.createObjectURL(new Blob([resposta.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `relatorio-financeiro-${filtrosRelatorio.dataInicio}-${filtrosRelatorio.dataFim}.pdf`;
+      const { dataInicio, dataFim } = filtrosRelatorio;
+      link.download = dataInicio
+        ? `relatorio-financeiro-${dataInicio}-${dataFim}.pdf`
+        : 'relatorio-financeiro.pdf';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -470,15 +473,15 @@ export default function Transacoes() {
         onHide={() => { if (!gerandoRelatorio) setModalRelatorio(false); }}
         closable={!gerandoRelatorio} modal style={{ width: 'min(620px, 95vw)' }}>
         <form className="transacao-modal-form relatorio-form" onSubmit={exportarRelatorio}>
-          <p className="relatorio-descricao">Selecione os filtros. O PDF incluirá apenas as carteiras às quais você possui acesso.</p>
+          <p className="relatorio-descricao">O PDF inclui as carteiras às quais você tem acesso. Deixe as duas datas em branco para consultar todo o período.</p>
           <div className="relatorio-grade">
             <div className="transacao-campo">
               <label htmlFor="relatorio-data-inicio">Data inicial</label>
-              <input id="relatorio-data-inicio" className="transacao-input" type="date" name="dataInicio" value={filtrosRelatorio.dataInicio} onChange={alterarFiltroRelatorio} max={filtrosRelatorio.dataFim} required disabled={gerandoRelatorio} />
+              <input id="relatorio-data-inicio" className="transacao-input" type="date" name="dataInicio" value={filtrosRelatorio.dataInicio} onChange={alterarFiltroRelatorio} max={filtrosRelatorio.dataFim} required={Boolean(filtrosRelatorio.dataFim)} disabled={gerandoRelatorio} />
             </div>
             <div className="transacao-campo">
               <label htmlFor="relatorio-data-fim">Data final</label>
-              <input id="relatorio-data-fim" className="transacao-input" type="date" name="dataFim" value={filtrosRelatorio.dataFim} onChange={alterarFiltroRelatorio} min={filtrosRelatorio.dataInicio} required disabled={gerandoRelatorio} />
+              <input id="relatorio-data-fim" className="transacao-input" type="date" name="dataFim" value={filtrosRelatorio.dataFim} onChange={alterarFiltroRelatorio} min={filtrosRelatorio.dataInicio} required={Boolean(filtrosRelatorio.dataInicio)} disabled={gerandoRelatorio} />
             </div>
             <div className="transacao-campo">
               <label htmlFor="relatorio-carteira">Carteira</label>
