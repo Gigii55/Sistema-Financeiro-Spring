@@ -107,7 +107,7 @@ public class RelatorioFinanceiroService {
           adicionarCelula(tabela, textoOuPadrao(transacao.getDescricao(), "Sem descrição"), normal, false);
           adicionarCelula(tabela, transacao.getCategoria() == null ? "Sem categoria" : transacao.getCategoria().getNome(), normal, false);
           adicionarCelula(tabela, transacao.getTipo() == TipoTransacao.RECEITA ? "Receita" : "Despesa", normal, false);
-          adicionarCelula(tabela, moeda(transacao.getValor()), normal, true);
+          adicionarCelula(tabela, moeda(valorAssinado(transacao)), normal, true);
         }
       }
       documento.add(tabela);
@@ -143,11 +143,14 @@ public class RelatorioFinanceiroService {
     Map<String, BigDecimal> resumo = new LinkedHashMap<>();
     for (Transacao transacao : transacoes) {
       String categoria = transacao.getCategoria() == null ? "Sem categoria" : transacao.getCategoria().getNome();
-      BigDecimal valorAssinado = transacao.getTipo() == TipoTransacao.RECEITA
-        ? transacao.getValor() : transacao.getValor().negate();
-      resumo.merge(categoria, valorAssinado, BigDecimal::add);
+      resumo.merge(categoria, valorAssinado(transacao), BigDecimal::add);
     }
     return resumo;
+  }
+
+  private BigDecimal valorAssinado(Transacao transacao) {
+    return transacao.getTipo() == TipoTransacao.RECEITA
+      ? transacao.getValor() : transacao.getValor().negate();
   }
 
   private String descreverFiltros(TipoTransacao tipo, Long categoriaId) {

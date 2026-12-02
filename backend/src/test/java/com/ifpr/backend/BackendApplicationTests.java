@@ -286,6 +286,7 @@ class BackendApplicationTests {
                 .param("dataInicio", inicio.toString()).param("dataFim", fim.toString()));
         assertThat(geral).contains("Salário", "Despesa sem vínculo", "Compra no mercado", "Receita compartilhada",
                 "R$ 1.700,25", "R$ 200,25", "R$ 1.500,00", "Sem categoria", "R$ -180,15")
+                .contains("R$ -20,10", "Receita R$ 1.500,25")
                 .doesNotContain("Despesa privada", "Despesa fora do período");
 
         String carteiraId = pessoal.getId().toString();
