@@ -1,7 +1,6 @@
 package com.ifpr.backend.entity;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Data
@@ -26,12 +26,15 @@ public class TokenRedefinicaoSenha {
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    @Column(nullable = false, unique = true, length = 36)
-    private String token = UUID.randomUUID().toString();
+    @NotNull
+    @JsonIgnore
+    @lombok.ToString.Exclude
+    @Column(nullable = false, unique = true, length = 64)
+    private String token;
 
     @NotNull
     @Column(nullable = false)
-    private LocalDateTime expiraEm = LocalDateTime.now().plusHours(1);
+    private LocalDateTime expiraEm;
 
     @Column(nullable = false)
     private boolean utilizado = false;

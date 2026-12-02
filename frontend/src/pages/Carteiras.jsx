@@ -1,3 +1,5 @@
+import useAuth from '../services/useAuth';
+import { conectarEventos } from '../services/EventoTempoRealService';
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,8 +18,7 @@ export default function Carteiras() {
 
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const usuarioId = usuario?.id;
 
   const [carteiras, setCarteiras] = useState([]);
@@ -44,53 +45,14 @@ export default function Carteiras() {
   const [mensagemConvite, setMensagemConvite] = useState('');
 
   
-useEffect(() => {
-  if (!usuarioId) {
-    navigate('/');
-    return;
-  }
+  useEffect(() => {
+    if (!usuarioId) return;
 
-  carregarCarteiras();
-  carregarConvites();
-
- const urlBackend = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-
-const conexao = new EventSource(`${urlBackend}/eventos`, {
-  withCredentials: true
-});
-
-  const atualizarConvites = () => {
-    carregarConvites();
-  };
-
-  const atualizarCarteiras = () => {
-    carregarCarteiras();
-  };
-
-  conexao.addEventListener('convite-atualizado', atualizarConvites);
-  conexao.addEventListener('carteira-atualizada', atualizarCarteiras);
-
-  return () => {
-    conexao.removeEventListener('convite-atualizado', atualizarConvites);
-    conexao.removeEventListener('carteira-atualizada', atualizarCarteiras);
-    conexao.close();
-  };
-
-}, [navigate, usuarioId]);
-
-
-  async function carregarConvites() {
-    try {
-      const resposta = await conviteService.buscarPendentes();
-
-      setConvites(resposta.data);
-      setErroNotificacoes('');
-
-    } catch (error) {
-      console.error('Erro ao carregar convites:', error);
-      setErroNotificacoes('Não foi possível consultar os convites.');
-    }
-  }
+    return conectarEventos(evento => {
+      if (evento === 'convite-atualizado') carregarConvites();
+      if (evento === 'carteira-atualizada') carregarCarteiras();
+    });
+  }, [usuarioId]);
 
   useEffect(() => {
     if (!usuarioId) {
@@ -143,7 +105,7 @@ async function carregarCarteiras() {
     setCarteiras(resposta.data);
 
   } catch (error) {
-    console.error('Erro ao buscar carteiras:', error);
+    console.error('Erro ao buscar carteiras:', error.response?.status);
     setErro('Não foi possível carregar suas carteiras.');
 
   } finally {
@@ -159,7 +121,7 @@ async function carregarConvites() {
     setErroNotificacoes('');
 
   } catch (error) {
-    console.error('Erro ao carregar convites:', error);
+    console.error('Erro ao carregar convites:', error.response?.status);
     setErroNotificacoes('Não foi possível consultar os convites.');
   }
 }
@@ -182,7 +144,7 @@ async function carregarConvites() {
       await carregarCarteiras();
 
     } catch (error) {
-      console.error('Erro ao criar carteira:', error);
+      console.error('Erro ao criar carteira:', error.response?.status);
 
       setMensagemErro(error.response?.data?.message || 'Não foi possível criar a carteira.');
 
@@ -203,7 +165,7 @@ async function carregarConvites() {
       await carregarCarteiras();
 
     } catch (error) {
-      console.error('Erro ao excluir carteira:', error);
+      console.error('Erro ao excluir carteira:', error.response?.status);
       setErro('Não foi possível excluir a carteira.');
     }
   }
@@ -242,7 +204,7 @@ async function carregarConvites() {
       }
 
     } catch (error) {
-      console.error('Erro ao responder convite:', error);
+      console.error('Erro ao responder convite:', error.response?.status);
       setErroNotificacoes(error.response?.data?.message ||'Não foi possível responder ao convite.');
 
     } finally {
@@ -265,7 +227,7 @@ async function carregarConvites() {
       setMembros(resposta.data);
 
     } catch (error) {
-      console.error('Erro ao carregar membros:', error);
+      console.error('Erro ao carregar membros:', error.response?.status);
       setErroMembros('Não foi possível carregar os membros da carteira.');
 
     } finally {
@@ -292,7 +254,7 @@ async function carregarConvites() {
       setMensagemConvite('Convite enviado com sucesso!');
 
     } catch (error) {
-      console.error('Erro ao enviar convite:', error);
+      console.error('Erro ao enviar convite:', error.response?.status);
 
       setErroMembros(error.response?.data?.message ||'Não foi possível enviar o convite.');
 

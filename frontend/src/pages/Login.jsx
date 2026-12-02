@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {alternarVisibilidadeSenha, definirTextoBotao,definirTipoSenha} from './js/MostrarSenha';
 
-import { realizarLogin } from './js/RealizarLogin';
+import { realizarLogin } from '../configs/axiosConfig';
+import useAuth from '../services/useAuth';
 
 import './style/Login.css';
 
@@ -13,13 +14,11 @@ function Login() {
   const [carregando, setCarregando] = useState(false);
   const [mensagemErro, setMensagemErro] = useState('');
 
-  useEffect(() => {
-  const usuario = localStorage.getItem('usuario');
+  const { usuario, pronta } = useAuth();
 
-  if (usuario) {
-    navigate('/dashboard');
-  }
-}, [navigate]);
+  useEffect(() => {
+    if (usuario) navigate('/dashboard', { replace: true });
+  }, [navigate, usuario]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,19 +33,14 @@ function Login() {
     setCarregando(true);
 
     try {
-      const resposta = await realizarLogin(email, senha);
-
-  localStorage.setItem('usuario',JSON.stringify(resposta.data));
-
-  navigate('/dashboard');
-}
-    catch (erro) {
-      console.error(erro);
+      await realizarLogin(email, senha);
+    } catch (erro) {
 
       if (erro.response?.status === 401) {
         setMensagemErro('E-mail ou senha inválidos.');
-      }
-      else {
+      } else if (erro.response?.status === 429) {
+        setMensagemErro('Muitas tentativas. Tente novamente mais tarde.');
+      } else {
         setMensagemErro('Não foi possível conectar ao backend.');
       }
     } 
@@ -66,18 +60,18 @@ function Login() {
         <form className="login-formulario" onSubmit={handleSubmit}>
           <label className="login-label" htmlFor="login-email">Email</label>
           <input id="login-email" name="email" className="login-input" type="email"
-            placeholder="Digite seu email..." required disabled={carregando}/>
+            placeholder="Digite seu email..." required disabled={carregando || !pronta}/>
           <label className="login-label" htmlFor="login-senha">Senha</label>
           <div className="login-senha-container">
             <input id="login-senha" name="senha" className="login-input" type={definirTipoSenha(mostrarSenha)}
-              placeholder="Digite sua senha..." required minLength={6} disabled={carregando}/>
+              placeholder="Digite sua senha..." required minLength={6} disabled={carregando || !pronta}/>
             <button type="button" className="login-mostrar-senha" onClick={() => setMostrarSenha((valorAtual) => alternarVisibilidadeSenha(valorAtual))}>
               {definirTextoBotao(mostrarSenha)}
             </button>
           </div>
           {mensagemErro && (<span className="login-erro"> {mensagemErro}</span>)}
           <Link to="/esqueceuSenha" className="login-esqueceu-senha">Esqueceu a senha</Link>
-          <button type="submit" className="login-botao" disabled={carregando}>{carregando ? 'ENTRANDO...' : 'ENTRAR'}</button>
+          <button type="submit" className="login-botao" disabled={carregando || !pronta}>{carregando ? 'ENTRANDO...' : 'ENTRAR'}</button>
           <p className="login-cadastro"> Não tem uma conta?{' '}<Link to="/cadastro" className="login-cadastro-link"> CADASTRE-SE</Link></p>
         </form>
       </div>

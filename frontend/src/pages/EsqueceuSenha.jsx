@@ -24,8 +24,9 @@ function EsqueceuSenha() {
       setMensagem(resposta.data);
     }
     catch (erro) {
-      console.error(erro);
-      setMensagem('Não foi possível solicitar a recuperação.');
+      setMensagem(erro.response?.status === 429
+        ? 'Muitas tentativas. Tente novamente mais tarde.'
+        : 'Não foi possível solicitar a recuperação.');
     }
     finally {
       setCarregando(false);

@@ -1,0 +1,42 @@
+.pwa-status__conexao {
+  position: fixed;
+  z-index: 1100;
+  top: max(.6rem, env(safe-area-inset-top));
+  right: .75rem;
+  left: .75rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pwa-status__conexao p {
+  margin: 0;
+  padding: .5rem .75rem;
+  border-radius: .55rem;
+  background: var(--cor-primaria);
+  color: white;
+  font-size: .8rem;
+  box-shadow: 0 2px 8px #0f523e30;
+}
+
+.pwa-status__instalar {
+  position: fixed;
+  z-index: 1000;
+  left: max(.75rem, env(safe-area-inset-left));
+  bottom: max(.75rem, env(safe-area-inset-bottom));
+  min-height: 2.5rem;
+  padding: .45rem .65rem;
+  border: 1px solid #b9d5c9;
+  border-radius: .55rem;
+  background: #f7faf9;
+  color: var(--cor-primaria);
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px #0f523e25;
+}
+
+.pwa-status__instalar:hover {
+  background: #e8f4ee;
+}

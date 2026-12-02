@@ -1,13 +1,25 @@
-import React from 'react';
+import { useState } from 'react';
+import { realizarLogout } from '../configs/axiosConfig';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Button } from 'primereact/button';
 
 function Sidebar() {
   const navigate = useNavigate();
 
-  function sair() {
-    localStorage.removeItem('usuario');
-    navigate('/');
+  const [saindo, setSaindo] = useState(false);
+  const [erro, setErro] = useState('');
+
+  async function sair() {
+    setSaindo(true);
+    setErro('');
+    try {
+      await realizarLogout();
+      navigate('/', { replace: true });
+    } catch {
+      setErro('Não foi possível sair. Tente novamente.');
+    } finally {
+      setSaindo(false);
+    }
   }
 
   return (
@@ -53,7 +65,8 @@ function Sidebar() {
         </NavLink>
       </nav>
       
-      <Button label="Sair" icon="pi pi-sign-out" className="botao-sair" onClick={sair} />
+      <Button label="Sair" icon="pi pi-sign-out" className="botao-sair" onClick={sair} disabled={saindo} />
+      {erro && <p role="alert">{erro}</p>}
     </aside>
   );
 }

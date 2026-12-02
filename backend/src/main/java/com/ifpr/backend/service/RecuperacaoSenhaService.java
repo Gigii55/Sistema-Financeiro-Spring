@@ -1,18 +1,20 @@
 package com.ifpr.backend.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
 
-import com.ifpr.backend.entity.TokenRedefinicaoSenha;
 import com.ifpr.backend.entity.Usuario;
-import com.ifpr.backend.repository.UsuarioRepository;
 
 @Service
 public class RecuperacaoSenhaService {
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private static final Logger log = LoggerFactory.getLogger(RecuperacaoSenhaService.class);
 
     @Autowired
     private TokenRedefinicaoSenhaService tokenService;
@@ -20,31 +22,33 @@ public class RecuperacaoSenhaService {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private UsuarioService usuarioService;
+
+    @Value("${app.frontend.url}")
+    private String frontendUrl;
+
     public void solicitarRecuperacao(String email) {
-
-        Usuario usuario = usuarioRepository.findByEmail(email).orElse(null);
-
-        if (usuario == null) {
+        if (email == null || email.isBlank() || email.length() > 150) {
             return;
         }
 
-        TokenRedefinicaoSenha token = tokenService.gerarToken(usuario);
-
-        String link = "http://localhost:5173/codigo?token="+ token.getToken();
-
-        emailService.enviarRecuperacaoSenha(usuario.getEmail(),link);
+        tokenService.gerarToken(email.trim()).ifPresent(recuperacao -> {
+            String link = UriComponentsBuilder.fromUriString(frontendUrl)
+                    .pathSegment("codigo")
+                    .queryParam("token", recuperacao.codigo())
+                    .build().toUriString();
+            try {
+                emailService.enviarRecuperacaoSenha(recuperacao.email(), link);
+            } catch (MailException erro) {
+                log.warn("Falha ao enviar e-mail de redefinição de senha.");
+            }
+        });
     }
 
     @Transactional
-    public void redefinirSenha( String codigo,String novaSenha) {
-
-        TokenRedefinicaoSenha token = tokenService.buscarTokenValido(codigo);
-
-        Usuario usuario = token.getUsuario();
-
-        usuario.setSenha(novaSenha);
-        usuarioRepository.save(usuario);
-
-        tokenService.marcarComoUtilizado(token);
+    public void redefinirSenha(String codigo, String novaSenha) {
+        Usuario usuario = tokenService.consumir(codigo);
+        usuario.setSenha(usuarioService.codificarNovaSenha(novaSenha));
     }
 }

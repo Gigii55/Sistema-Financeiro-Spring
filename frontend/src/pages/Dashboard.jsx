@@ -1,3 +1,5 @@
+import useAuth from '../services/useAuth';
+import { conectarEventos } from '../services/EventoTempoRealService';
 import { Avatar } from 'primereact/avatar';
 import { Button } from 'primereact/button';
 import { Card } from 'primereact/card';
@@ -29,14 +31,12 @@ function Dashboard() {
   const [carregandoTabela, setCarregandoTabela] = useState(true);
   const [totalRegistros, setTotalRegistros] = useState(0);
   const [lazyState, setLazyState] = useState({first: 0,rows: 5,page: 0});
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const [filtroTipo, setFiltroTipo] = useState('');
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
   const [carteiras, setCarteiras] = useState([]);
   const [carteiraSelecionada, setCarteiraSelecionada] = useState('');
-
 useEffect(() => {
   async function carregarCarteiras() {
     try {
@@ -61,7 +61,7 @@ useEffect(() => {
       }
 
     } catch (erro) {
-      console.error('Erro ao carregar carteiras:', erro);
+      console.error('Erro ao carregar carteiras:', erro.response?.status);
     }
   }
 
@@ -80,7 +80,7 @@ useEffect(() => {
         setTransacoes(resposta.data);
 
       } catch (erro) {
-        console.error(erro);
+        console.error('Falha na requisição.', erro.response?.status);
         setErro('Não foi possível carregar os dados da dashboard.');
       } finally {
         setCarregando(false);
@@ -107,7 +107,7 @@ useEffect(() => {
       setTotalRegistros(pageData.totalElements);
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
       setErro('Não foi possível carregar os lançamentos.');
     } finally {
       setCarregandoTabela(false);
@@ -119,19 +119,11 @@ useEffect(() => {
 
 
 useEffect(() => {
-  
- const urlBackend = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-  const conexao = new EventSource(`${urlBackend}/eventos`, {
-    withCredentials: true
-  });
   let ativo = true;
 
-  conexao.addEventListener('conectado', () => {
-    console.log('SSE conectado com sucesso!');
-  });
-
-  conexao.addEventListener('carteira-atualizada', async (evento) => {
-    console.log('EVENTO RECEBIDO:', evento.data);
+  const desconectar = conectarEventos(async (evento, dados) => {
+    if (evento !== 'carteira-atualizada') return;
+    console.log('EVENTO RECEBIDO:', dados);
 
     try {
       const [resDados, resPagina] = await Promise.all([
@@ -154,18 +146,14 @@ useEffect(() => {
 
     } catch (erro) {
       if (ativo) {
-        console.error('Erro ao atualizar Dashboard:', erro);
+        console.error('Erro ao atualizar Dashboard:', erro.response?.status);
       }
     }
   });
 
-  conexao.onerror = (erro) => {
-    console.error('Erro na conexão SSE:', erro);
-  };
-
   return () => {
     ativo = false;
-    conexao.close();
+    desconectar();
   };
 }, [lazyState.page, lazyState.rows, carteiraSelecionada]);
 
@@ -181,7 +169,6 @@ useEffect(() => {
 
   async function limparFiltros() {
     setFiltroTipo('');
-    setFiltroCategoria('');
     setDataInicio('');
     setDataFim('');
 
@@ -193,7 +180,7 @@ useEffect(() => {
       setTransacoes(resposta.data || resposta);
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
     } 
     finally {
       setCarregando(false);
@@ -212,7 +199,7 @@ useEffect(() => {
 
       setTransacoes(resposta.data || resposta);
 
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('Falha na requisição.', e.response?.status); }
     
     finally { setCarregando(false); }
   }
@@ -228,7 +215,7 @@ useEffect(() => {
 
       setTransacoes(resposta.data || resposta);
 
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('Falha na requisição.', e.response?.status); }
 
      finally { setCarregando(false); }
   }
@@ -271,7 +258,7 @@ const descricaoTabela = (transacao) => (
         setTransacoesPagina(resTabela.data.content);
         setTotalRegistros(resTabela.data.totalElements);
 
-        console.error('Erro ao excluir:', erro);
+        console.error('Erro ao excluir:', erro.response?.status);
         alert('Não foi possível excluir a transação.');
       } finally {
         setCarregandoTabela(false);

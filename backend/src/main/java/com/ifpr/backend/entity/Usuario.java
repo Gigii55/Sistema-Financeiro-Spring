@@ -3,6 +3,7 @@ package com.ifpr.backend.entity;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.Column;
@@ -10,7 +11,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import com.ifpr.backend.entity.enums.PerfilUsuario;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -20,6 +23,7 @@ import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Entity
+@DynamicUpdate
 @Data
 public class Usuario {
 
@@ -32,6 +36,10 @@ public class Usuario {
     @Column(nullable = false, length = 100)
     private String nome;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PerfilUsuario perfil = PerfilUsuario.USUARIO;
+    
     @NotBlank
     @Email
     @Size(max = 150)
@@ -39,8 +47,8 @@ public class Usuario {
     private String email;
 
     @NotBlank
-    @Size(min = 6, max = 20)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 60)
+    @lombok.ToString.Exclude
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
 

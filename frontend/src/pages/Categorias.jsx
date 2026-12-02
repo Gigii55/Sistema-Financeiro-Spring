@@ -1,3 +1,4 @@
+import useAuth from '../services/useAuth';
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,8 +14,7 @@ const formularioInicial = {nome: '',tipo: 'DESPESA', icone: 'pi pi-tag', cor: '#
 export default function Categorias() {
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const usuarioId = usuario?.id;
 
   const [categorias, setCategorias] = useState([]);
@@ -42,7 +42,7 @@ export default function Categorias() {
         const resposta = await categoriaService.buscarTodos();
         setCategorias(resposta.data);
       } catch (erro) {
-        console.error(erro);
+        console.error('Falha na requisição.', erro.response?.status);
         setErroPagina('Não foi possível carregar as categorias.');
       } finally {
         setCarregando(false);
@@ -58,7 +58,7 @@ export default function Categorias() {
       setCategorias(resposta.data);
       setErroPagina('');
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
       setErroPagina('Não foi possível atualizar as categorias.');
     }
   }
@@ -125,7 +125,7 @@ export default function Categorias() {
       await carregarCategorias();
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
       setMensagemErro( erro.response?.data?.message ||'Não foi possível salvar a categoria.');
     } finally {
       setSalvando(false);
@@ -149,7 +149,7 @@ export default function Categorias() {
       await carregarCategorias();
 
     } catch (erro) {
-      console.error(erro);
+      console.error('Falha na requisição.', erro.response?.status);
       setErroPagina(erro.response?.data?.message ||'Não foi possível excluir a categoria. ' +'Verifique se ela está vinculada a alguma transação.');
     }
   }

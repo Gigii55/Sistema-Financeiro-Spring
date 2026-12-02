@@ -1,3 +1,4 @@
+import useAuth from '../services/useAuth';
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,11 +14,17 @@ const transacaoService = new TransacaoServices();
 const carteiraService = new CarteiraServices();
 const categoriaService = new CategoriaServices();
 
+function formatarDataLocal(data) {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
 export default function Transacoes() {
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
   const usuarioId = usuario?.id;
 
   const [carteiras, setCarteiras] = useState([]);
@@ -29,6 +36,18 @@ export default function Transacoes() {
   const [modalCategoria, setModalCategoria] = useState(false);
   const [salvandoModal, setSalvandoModal] = useState(false);
   const [erroModal, setErroModal] = useState('');
+  const [modalRelatorio, setModalRelatorio] = useState(false);
+  const [gerandoRelatorio, setGerandoRelatorio] = useState(false);
+  const [erroRelatorio, setErroRelatorio] = useState('');
+
+  const hoje = new Date();
+  const [filtrosRelatorio, setFiltrosRelatorio] = useState({
+    dataInicio: formatarDataLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+    dataFim: formatarDataLocal(hoje),
+    carteiraId: '',
+    tipo: '',
+    categoriaId: ''
+  });
 
   const [novaCarteira, setNovaCarteira] = useState({
     nome: '',
@@ -86,7 +105,7 @@ export default function Transacoes() {
         setFormData((anterior) => ({...anterior,carteiraId: carteiraInicial}));
 
       } catch (erro) {
-        console.error('Erro ao carregar carteiras ou categorias:', erro);
+        console.error('Erro ao carregar carteiras ou categorias:', erro.response?.status);
         setMensagemErro('Não foi possível carregar os dados.');
       }
     }
@@ -117,7 +136,7 @@ export default function Transacoes() {
       setModalCarteira(false);
 
     } catch (erro) {
-      console.error('Erro ao criar carteira:', erro);
+      console.error('Erro ao criar carteira:', erro.response?.status);
       setErroModal(erro.response?.data?.message || 'Não foi possível criar a carteira.');
     } finally {
       setSalvandoModal(false);
@@ -150,7 +169,7 @@ export default function Transacoes() {
       setModalCategoria(false);
 
     } catch (erro) {
-      console.error('Erro ao criar categoria:', erro);
+      console.error('Erro ao criar categoria:', erro.response?.status);
       setErroModal(erro.response?.data?.message || 'Não foi possível criar a categoria.');
     } finally {
       setSalvandoModal(false);
@@ -198,12 +217,53 @@ export default function Transacoes() {
       navigate('/dashboard');
 
     } catch (erro) {
-      console.error('Erro ao salvar transação:', erro);
+      console.error('Erro ao salvar transação:', erro.response?.status);
 
       setMensagemErro(erro.response?.data?.message ||'Não foi possível salvar a transação.');
 
     } finally {
       setCarregando(false);
+    }
+  }
+
+  function alterarFiltroRelatorio(e) {
+    const { name, value } = e.target;
+    setFiltrosRelatorio((anterior) => ({
+      ...anterior,
+      [name]: value,
+      ...(name === 'tipo' ? { categoriaId: '' } : {})
+    }));
+  }
+
+  async function exportarRelatorio(e) {
+    e.preventDefault();
+    setErroRelatorio('');
+    setGerandoRelatorio(true);
+    try {
+      const parametros = Object.fromEntries(Object.entries(filtrosRelatorio).filter(([, valor]) => valor !== ''));
+      const resposta = await transacaoService.exportarRelatorio(parametros);
+      const url = window.URL.createObjectURL(new Blob([resposta.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `relatorio-financeiro-${filtrosRelatorio.dataInicio}-${filtrosRelatorio.dataFim}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setModalRelatorio(false);
+    } catch (erro) {
+      console.error('Erro ao gerar relatório:', erro.response?.status);
+      let mensagem = 'Não foi possível gerar o relatório.';
+      if (erro.response?.data instanceof Blob) {
+        try {
+          const detalhe = JSON.parse(await erro.response.data.text());
+          mensagem = detalhe.message || detalhe.detail || mensagem;
+        } catch {
+        }
+      }
+      setErroRelatorio(mensagem);
+    } finally {
+      setGerandoRelatorio(false);
     }
   }
 
@@ -220,6 +280,12 @@ export default function Transacoes() {
             <span className="transacao-kicker">CONTROLE FINANCEIRO</span>
             <h1>Nova transação</h1>
             <p> Registre uma receita ou despesa em sua carteira.</p>
+            <button type="button" className="transacao-exportar" onClick={() => {
+              setErroRelatorio('');
+              setModalRelatorio(true);
+            }}>
+              <i className="pi pi-file-pdf" /> Exportar relatório
+            </button>
           </div>
         </div>
 
@@ -398,6 +464,50 @@ export default function Transacoes() {
           <button type="submit" className="transacao-botao"disabled={salvandoModal}>
             {salvandoModal? 'Salvando...': 'Criar categoria'}
           </button>
+        </form>
+      </Dialog>
+      <Dialog header="Exportar relatório financeiro" visible={modalRelatorio}
+        onHide={() => { if (!gerandoRelatorio) setModalRelatorio(false); }}
+        closable={!gerandoRelatorio} modal style={{ width: 'min(620px, 95vw)' }}>
+        <form className="transacao-modal-form relatorio-form" onSubmit={exportarRelatorio}>
+          <p className="relatorio-descricao">Selecione os filtros. O PDF incluirá apenas as carteiras às quais você possui acesso.</p>
+          <div className="relatorio-grade">
+            <div className="transacao-campo">
+              <label htmlFor="relatorio-data-inicio">Data inicial</label>
+              <input id="relatorio-data-inicio" className="transacao-input" type="date" name="dataInicio" value={filtrosRelatorio.dataInicio} onChange={alterarFiltroRelatorio} max={filtrosRelatorio.dataFim} required disabled={gerandoRelatorio} />
+            </div>
+            <div className="transacao-campo">
+              <label htmlFor="relatorio-data-fim">Data final</label>
+              <input id="relatorio-data-fim" className="transacao-input" type="date" name="dataFim" value={filtrosRelatorio.dataFim} onChange={alterarFiltroRelatorio} min={filtrosRelatorio.dataInicio} required disabled={gerandoRelatorio} />
+            </div>
+            <div className="transacao-campo">
+              <label htmlFor="relatorio-carteira">Carteira</label>
+              <select id="relatorio-carteira" className="transacao-input" name="carteiraId" value={filtrosRelatorio.carteiraId} onChange={alterarFiltroRelatorio} disabled={gerandoRelatorio}>
+                <option value="">Todas as carteiras</option>
+                {carteiras.map((carteira) => <option key={carteira.id} value={carteira.id}>{carteira.nome}</option>)}
+              </select>
+            </div>
+            <div className="transacao-campo">
+              <label htmlFor="relatorio-tipo">Tipo</label>
+              <select id="relatorio-tipo" className="transacao-input" name="tipo" value={filtrosRelatorio.tipo} onChange={alterarFiltroRelatorio} disabled={gerandoRelatorio}>
+                <option value="">Receitas e despesas</option><option value="RECEITA">Receitas</option><option value="DESPESA">Despesas</option>
+              </select>
+            </div>
+            <div className="transacao-campo relatorio-categoria">
+              <label htmlFor="relatorio-categoria">Categoria</label>
+              <select id="relatorio-categoria" className="transacao-input" name="categoriaId" value={filtrosRelatorio.categoriaId} onChange={alterarFiltroRelatorio} disabled={gerandoRelatorio}>
+                <option value="">Todas as categorias</option>
+                {categorias.filter((categoria) => !filtrosRelatorio.tipo || categoria.tipo === filtrosRelatorio.tipo).map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
+              </select>
+            </div>
+          </div>
+          {erroRelatorio && <span className="transacao-erro">{erroRelatorio}</span>}
+          <div className="relatorio-acoes">
+            <button type="button" className="transacao-botao-secundario" onClick={() => setModalRelatorio(false)} disabled={gerandoRelatorio}>Cancelar</button>
+            <button type="submit" className="transacao-botao" disabled={gerandoRelatorio}>
+              <i className={gerandoRelatorio ? 'pi pi-spin pi-spinner' : 'pi pi-download'} />{gerandoRelatorio ? ' Gerando PDF...' : ' Baixar PDF'}
+            </button>
+          </div>
         </form>
       </Dialog>
     </div>

@@ -80,9 +80,7 @@ function Cadastro() {
   try {
     setCarregando(true);
 
-    const resposta = await usuarioService.inserir(usuario);
-
-    console.log('Usuário cadastrado:', resposta.data);
+    await usuarioService.inserir(usuario);
 
     setCadastroRealizado(true);
     setMensagem('Cadastro realizado com sucesso!');
@@ -99,7 +97,7 @@ function Cadastro() {
     }, 1500);
 
   } catch (erro) {
-    console.error('Erro ao cadastrar:', erro);
+    console.error('Erro ao cadastrar:', erro.response?.status);
 
     setCadastroRealizado(false);
 

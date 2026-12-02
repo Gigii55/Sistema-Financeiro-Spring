@@ -1,5 +1,8 @@
 
 import { useEffect, useState } from 'react';
+import { realizarLogout } from '../configs/axiosConfig';
+import { atualizarUsuario } from '../services/authSession';
+import useAuth from '../services/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Dialog } from 'primereact/dialog';
 
@@ -20,11 +23,9 @@ function Perfil() {
 
   const navigate = useNavigate();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuarioLocal = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
-  const usuarioId = usuarioLocal?.id;
-
-  const [usuario, setUsuario] = useState(usuarioLocal);
+  const { usuario } = useAuth();
+  const usuarioId = usuario?.id;
+  const [saindo, setSaindo] = useState(false);
   const [carteiras, setCarteiras] = useState([]);
   const [transacoes, setTransacoes] = useState([]);
 
@@ -53,12 +54,12 @@ function Perfil() {
           transacaoService.buscarTodos()
         ]);
 
-        setUsuario(resUsuario.data);
+        atualizarUsuario(resUsuario.data);
         setCarteiras(resCarteiras.data);
         setTransacoes(resTransacoes.data);
 
       } catch (erro) {
-        console.error('Erro ao carregar perfil:', erro);
+        console.error('Erro ao carregar perfil:', erro.response?.status);
         setErro('Não foi possível carregar todos os dados do perfil.');
       } finally {
         setCarregando(false);
@@ -111,23 +112,28 @@ function Perfil() {
       const resposta = await usuarioService.alterarNome(usuarioId, nome);
       const usuarioAtualizado = resposta.data;
 
-      setUsuario(usuarioAtualizado);
-
-      localStorage.setItem('usuario',JSON.stringify(usuarioAtualizado));
+      atualizarUsuario(usuarioAtualizado);
 
       setModalNome(false);
 
     } catch (erro) {
-      console.error('Erro ao alterar nome:', erro);
+      console.error('Erro ao alterar nome:', erro.response?.status);
       setErroNome('Não foi possível atualizar seu nome.');
     } finally {
       setSalvando(false);
     }
   }
 
-  function sair() {
-    localStorage.removeItem('usuario');
-    navigate('/');
+  async function sair() {
+    setSaindo(true);
+    try {
+      await realizarLogout();
+      navigate('/', { replace: true });
+    } catch {
+      setErro('Não foi possível sair. Tente novamente.');
+    } finally {
+      setSaindo(false);
+    }
   }
 
   function formatarData(data) {
@@ -338,7 +344,7 @@ function Perfil() {
             <i className="pi pi-chevron-right" />
           </button>
 
-          <button type="button" className="perfil-opcao perfil-opcao-sair" onClick={sair}>
+          <button type="button" className="perfil-opcao perfil-opcao-sair" onClick={sair} disabled={saindo}>
             <span className="perfil-opcao-icone">
               <i className="pi pi-sign-out" />
             </span>

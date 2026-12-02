@@ -1,3 +1,4 @@
+import useAuth from '../services/useAuth';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from 'primereact/button';
@@ -9,8 +10,7 @@ function AlterarSenha() {
   const navigate = useNavigate();
   const service = new UsuarioService();
 
-  const usuarioSalvo = localStorage.getItem('usuario');
-  const usuario = usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
+  const { usuario } = useAuth();
 
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
@@ -49,7 +49,7 @@ function AlterarSenha() {
       setNovaSenha('');
       setConfirmarSenha('');
 
-    } catch (erro) {
+    } catch {
       setErro('Senha atual incorreta.');
     } finally {
       setCarregando(false);
