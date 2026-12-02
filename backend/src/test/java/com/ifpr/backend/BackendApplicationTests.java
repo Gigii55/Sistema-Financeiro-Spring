@@ -11,11 +11,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -541,7 +544,7 @@ class BackendApplicationTests {
         String codigo = solicitarLink(usuario.getEmail());
         var salvo = tokens.findAll().stream()
                 .filter(token -> token.getUsuario().getId() == usuario.getId()).findFirst().orElseThrow();
-        assertThat(salvo.getToken()).hasSize(64).isNotEqualTo(codigo);
+        assertThat(salvo.getToken()).isEqualTo(resumoSha256(codigo).substring(0, 36)).isNotEqualTo(codigo);
         assertThat(redefinir(codigo, "")).isEqualTo(400);
 
         var executor = Executors.newFixedThreadPool(2);
@@ -565,6 +568,28 @@ class BackendApplicationTests {
         assertThat(service.login(usuario.getEmail(), "senha-teste")).isNull();
         assertThat(redefinir(codigo, "outra-senha")).isEqualTo(400);
         mvc.perform(get("/carteiras").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aceitaLinkValidoEmitidoComResumoCompleto() throws Exception {
+        Usuario usuario = cadastrar("redefinicao-resumo-completo@example.test");
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        String codigo = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        TokenRedefinicaoSenha antigo = new TokenRedefinicaoSenha();
+        antigo.setUsuario(usuario);
+        antigo.setToken(resumoSha256(codigo));
+        antigo.setExpiraEm(LocalDateTime.now().plusMinutes(10));
+        tokens.save(antigo);
+
+        assertThat(redefinir(codigo, "senha-atualizada")).isEqualTo(200);
+        assertThat(redefinir(codigo, "outra-senha")).isEqualTo(400);
+        assertThat(service.login(usuario.getEmail(), "senha-atualizada")).isNotNull();
+    }
+
+    private String resumoSha256(String codigo) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(codigo.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

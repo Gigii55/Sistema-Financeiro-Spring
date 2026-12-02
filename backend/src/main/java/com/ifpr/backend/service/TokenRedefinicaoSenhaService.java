@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class TokenRedefinicaoSenhaService {
 
+    private static final int TAMANHO_RESUMO = 36;
     private static final Duration VALIDADE = Duration.ofHours(1);
     private static final Duration INTERVALO_MINIMO = Duration.ofMinutes(1);
     private final SecureRandom random = new SecureRandom();
@@ -49,7 +50,7 @@ public class TokenRedefinicaoSenhaService {
         String codigo = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         TokenRedefinicaoSenha token = new TokenRedefinicaoSenha();
         token.setUsuario(usuario);
-        token.setToken(resumir(codigo));
+        token.setToken(resumir(codigo).substring(0, TAMANHO_RESUMO));
         token.setExpiraEm(agora.plus(VALIDADE));
         repository.save(token);
         return Optional.of(new LinkRecuperacao(usuario.getEmail(), codigo));
@@ -61,8 +62,13 @@ public class TokenRedefinicaoSenhaService {
             throw tokenInvalido();
         }
 
-        String resumo = resumir(codigo);
-        Long usuarioId = repository.buscarUsuarioId(resumo).orElseThrow(this::tokenInvalido);
+        String resumoCompleto = resumir(codigo);
+        String resumo = resumoCompleto.substring(0, TAMANHO_RESUMO);
+        Long usuarioId = repository.buscarUsuarioId(resumo).orElse(null);
+        if (usuarioId == null) {
+            resumo = resumoCompleto;
+            usuarioId = repository.buscarUsuarioId(resumo).orElseThrow(this::tokenInvalido);
+        }
         // Emissão, consumo e alterações de senha bloqueiam primeiro a linha do usuário.
         Usuario usuario = usuarios.buscarPorIdParaAtualizacao(usuarioId).orElseThrow(this::tokenInvalido);
         TokenRedefinicaoSenha token = repository.findByToken(resumo).orElseThrow(this::tokenInvalido);

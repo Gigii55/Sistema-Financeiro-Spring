@@ -1,97 +1,430 @@
-# Astrotech — Sistema de Gestão Financeira Pessoal e Compartilhada
+# Astrotech - sistema de gestão financeira pessoal e compartilhada
 
-O Astrotech é um projeto acadêmico para registrar receitas e despesas, acompanhar saldos e compartilhar o controle financeiro de uma carteira. O painel reúne informações para que cada pessoa entenda sua movimentação e acompanhe as carteiras às quais tem acesso.
+o Astrotech é um sistema desenvolvido para um trabalho acadêmico, com o objetivo de ajudar no controle financeiro pessoal e compartilhado.
 
-## Funcionalidades
+nele, o usuário pode cadastrar suas receitas e despesas, acompanhar seus gastos, criar carteiras e compartilhá-las com outras pessoas.
 
-- Cadastro, login, edição de perfil e recuperação de senha por e-mail.
-- Carteiras pessoais e compartilhadas por convite, com papéis de dono, editor e visualizador.
-- Categorias, receitas e despesas, com filtros, paginação e gráficos no painel.
-- Notificações de alterações e convites via Server-Sent Events (SSE).
-- Download de relatórios em PDF, com os filtros da tela de transações.
-- Chat Astro IA, que usa Gemini e dados das carteiras acessíveis para responder a perguntas financeiras.
-- PWA instalável com abertura da interface em modo offline.
+## funcionalidades
 
-## Tecnologias e arquitetura
+- cadastro e login de usuários
+- alteração de dados do perfil e senha
+- recuperação de senha por e-mail
+- criação de carteiras pessoais e compartilhadas
+- envio de convites para compartilhar carteiras
+- controle de permissões das carteiras (dono, editor e visualizador)
+- cadastro de receitas, despesas e categorias
+- dashboard com gráficos e informações financeiras
+- notificações em tempo real
+- geração de relatórios em PDF
+- chat com inteligência artificial (Astro IA)
+- instalação do sistema como aplicativo (PWA)
 
-O frontend é uma SPA em React 19 e Vite 8, com React Router, Axios, PrimeReact, Chart.js e Workbox via Vite PWA. O backend é uma API REST em Java 17 com Spring Boot 4.0.6, Spring MVC, Spring Security, Spring Data JPA, Hibernate, Spring Mail, OpenPDF e Springdoc OpenAPI. O banco usa o driver MySQL e o dialeto MariaDB. Os testes usam JUnit, MockMvc e H2 em memória.
+## tecnologias utilizadas
 
-| Camada | Responsabilidade |
+### backend
+
+- Java 17
+- Spring Boot
+- Spring Security
+- Spring Data JPA
+- Hibernate
+- JWT
+- BCrypt
+- OpenPDF
+- Swagger/OpenAPI
+- Maven
+
+### frontend
+
+- React
+- Vite
+- JavaScript
+- CSS
+- PrimeReact
+- Axios
+- Chart.js
+- React Router
+- Vite PWA
+
+### banco de dados
+
+- MariaDB no ambiente local
+- MySQL no ambiente de produção
+
+### outras tecnologias
+
+- Gemini API
+- SSE (Server-Sent Events)
+- Docker
+- JUnit
+- MockMvc
+- H2
+
+## organização do projeto
+
+o projeto foi dividido em frontend e backend, sendo que a comunicação entre eles é feita através de uma API REST.
+
+### backend
+
+- `controller`: recebe as requisições do frontend
+- `service`: contém as regras de negócio e verificações de segurança
+- `repository`: realiza as consultas no banco de dados
+- `entity`: contém as entidades do sistema
+- `dto`: utilizado para receber e retornar dados
+- `security`: contém as configurações de autenticação e segurança
+- `config`: configurações gerais do sistema
+
+### frontend
+
+- `pages`: telas do sistema
+- `components`: componentes reutilizados nas telas
+- `services`: comunicação com o backend
+- `configs`: configurações do Axios e autenticação
+- `style`: estilização das páginas
+
+## como rodar o projeto
+
+para rodar localmente é necessário ter:
+
+- Java 17
+- Node.js 22.12 ou superior compatível
+- MariaDB ou MySQL
+- Git
+
+### clonando o projeto
+
+```bash
+git clone https://github.com/Gigii55/Sistema-Financeiro-Spring.git
+```
+
+### banco de dados
+
+criar um banco de dados chamado `sistema_financeiro`.
+
+```sql
+CREATE DATABASE sistema_financeiro;
+```
+
+as tabelas são criadas e atualizadas pelo Hibernate.
+
+também é necessário configurar os dados de conexão com o banco antes de iniciar o backend.
+
+### backend
+
+entrar na pasta do backend:
+
+```bash
+cd backend
+```
+
+configurar as variáveis de ambiente necessárias e executar:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+no Linux:
+
+```bash
+./mvnw spring-boot:run
+```
+
+o backend estará disponível em:
+
+http://localhost:8080
+
+### frontend
+
+em outro terminal, entrar na pasta do frontend:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+o frontend estará disponível em:
+
+http://localhost:5173
+
+## variáveis de ambiente
+
+as variáveis são utilizadas para evitar que senhas, chaves de API e outras informações importantes fiquem diretamente no código.
+
+### backend
+
+| variável | finalidade |
 | --- | --- |
-| `backend/.../controller` e `dto` | Rotas HTTP, parâmetros, validação e contratos de entrada e saída. |
-| `backend/.../service` | Regras financeiras, permissões, autenticação, recuperação, SSE, e-mail, relatório e Gemini. |
-| `backend/.../repository` e `entity` | Persistência JPA e modelo de usuários, carteiras, membros, convites, transações, categorias e tokens. |
-| `backend/.../config` e `security` | CORS, filtros de segurança, JWT, limitação de requisições e documentação. |
-| `frontend/src/pages` e `components` | Telas e componentes como painel, chat, rotas protegidas e instalação da PWA. |
-| `frontend/src/services` e `configs` | Cliente da API, sessão em memória, renovação JWT e leitura do fluxo SSE. |
+| `DB_HOST` | endereço do banco |
+| `DB_PORT` | porta do banco |
+| `DB_NAME` | nome do banco |
+| `DB_USER` | usuário do banco |
+| `SPRING_DATASOURCE_PASSWORD` | senha do banco |
+| `SPRING_JPA_DATABASE_PLATFORM` | dialeto do banco utilizado |
+| `JWT_SECRET_BASE64` | chave utilizada pelo JWT |
+| `JWT_ACCESS_EXPIRATION` | tempo de validade do access token |
+| `JWT_REFRESH_EXPIRATION` | tempo de validade do refresh token |
+| `GEMINI_API_KEY` | chave da API do Gemini |
+| `GEMINI_MODEL` | modelo utilizado pela IA |
+| `GEMINI_TIMEOUT` | tempo limite da requisição para a IA |
+| `GEMINI_RATE_LIMIT_MAX_REQUESTS` | limite de requisições da IA |
+| `GEMINI_RATE_LIMIT_WINDOW` | intervalo do limite de requisições |
+| `SPRING_MAIL_USERNAME` | e-mail utilizado para envio |
+| `SPRING_MAIL_PASSWORD` | senha de aplicativo do e-mail |
+| `SPRING_MAIL_HOST` | servidor SMTP |
+| `SPRING_MAIL_PORT` | porta do servidor SMTP |
+| `FRONTEND_URL` | endereço do frontend |
+| `CORS_ADDITIONAL_ORIGINS` | endereços adicionais permitidos pelo CORS |
+| `COOKIE_SECURE` | configuração de segurança do cookie |
+| `COOKIE_SAME_SITE` | configuração do cookie entre sites |
+| `PORT` | porta do backend |
 
-## Execução local
+### frontend
 
-1. Instale Java 17, Node.js 22.12+ ou 24 LTS e MariaDB. Use o Maven Wrapper incluído no backend.
-2. Crie um banco vazio chamado `sistema_financeiro` e uma conta de banco dedicada, com acesso ao banco e permissões para o Hibernate criar ou atualizar as tabelas. Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `SPRING_DATASOURCE_PASSWORD` conforme o ambiente. A configuração existente usa `ddl-auto=update`.
-3. Configure `JWT_SECRET_BASE64` e as demais variáveis das integrações que deseja usar. Execute na pasta `backend`:
+| variável | finalidade |
+| --- | --- |
+| `VITE_API_URL` | endereço da API do backend |
 
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
+também é possível utilizar o arquivo `application-secrets.properties` para configurar as informações localmente.
 
-   Em Linux/macOS, rode `./mvnw spring-boot:run`.
+existe um arquivo chamado `application-secrets-exemplo.properties` que pode ser utilizado como exemplo.
 
-4. Em outro terminal, a partir da raiz:
+o arquivo com as informações reais está no `.gitignore` e não deve ser enviado para o GitHub.
 
-   ```sh
-   cd frontend
-   npm ci
-   npm run dev
-   ```
+### configuração do JWT
 
-5. Acesse o frontend em [localhost:5173](http://localhost:5173) e use `http://localhost:8080` como base da API. Se alterar host ou porta, ajuste a origem e a URL da API em conjunto.
+para gerar uma chave JWT no PowerShell:
 
-### Variáveis de ambiente
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
 
-| Ambiente | Variáveis | Uso |
-| --- | --- | --- |
-| Backend | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `SPRING_DATASOURCE_PASSWORD` | Conexão e credenciais do banco. Os padrões locais de host, porta, banco e usuário são `localhost`, `3306`, `sistema_financeiro` e `root`. |
-| Backend | `JWT_SECRET_BASE64` | Obrigatória. Chave de pelo menos 32 bytes aleatórios, em Base64. |
-| Backend | `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION` | Opcionais. Durações ISO 8601, com padrões `PT15M` e `P7D`. |
-| Backend | `FRONTEND_URL`, `CORS_ADDITIONAL_ORIGINS` | Origem principal usada para CORS e para montar o link de recuperação. Origens extras são opcionais, exatas e separadas por vírgulas. Informe esquema, host e porta quando aplicável, sem caminho nem barra final. |
-| Backend | `COOKIE_SECURE`, `COOKIE_SAME_SITE` | Padrões locais `false` e `Lax`. Use `true` sob HTTPS e `None` se frontend e API estiverem em sites distintos. |
-| Backend | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT`, `GEMINI_RATE_LIMIT_MAX_REQUESTS`, `GEMINI_RATE_LIMIT_WINDOW` | A chave é necessária para o chat. Modelo, tempo limite e cotas são opcionais. Confira o modelo disponível para sua chave. A cota local padrão é três solicitações em 15 minutos por usuário. |
-| Backend | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Conta e credencial SMTP para recuperação de senha. O remetente é a conta configurada. |
-| Backend | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `PORT` | Opcionais. SMTP padrão `smtp.gmail.com:587` com STARTTLS. Porta HTTP local padrão `8080`. |
-| Frontend | `VITE_API_URL` | URL pública da API, definida antes do build. Variáveis `VITE_*` ficam acessíveis ao navegador. |
+o resultado deve ser colocado na variável `JWT_SECRET_BASE64`.
 
-Para gerar a chave do JWT, use `openssl rand -base64 32` em um terminal privado. Para configuração local por arquivo, copie `backend/src/main/resources/application-secrets-exemplo.properties` para `application-secrets.properties` na mesma pasta, descomente as propriedades necessárias e preencha-as localmente. O backend lê esse arquivo quando iniciado a partir de `backend`. O arquivo local é ignorado pelo Git e excluído do pacote Maven e do contexto Docker. Para Gmail, use uma senha de app da conta SMTP.
+## comunicação em tempo real
 
-## Tempo real, relatórios, IA e PWA
+para a comunicação em tempo real foi utilizado SSE (Server-Sent Events).
 
-- **SSE:** o frontend abre `GET /eventos` com JWT Bearer via Axios/Fetch. O backend mantém o fluxo SSE por usuário e publica avisos ligados às carteiras e convites acessíveis. O frontend tenta reconectar após interrupções.
-- **Relatórios:** a tela de transações chama `GET /transacoes/relatorio`, aplica filtros de carteira, tipo, categoria e datas e baixa o PDF gerado pelo OpenPDF.
-- **Astro IA:** `POST /astro-chat` recebe mensagem e histórico da conversa. O backend valida a entrada, consulta movimentações das carteiras vinculadas à conta e envia contexto financeiro ao Gemini. Configure a chave no backend.
-- **PWA:** rode `npm run build` e `npm run preview` para testar o manifesto e o service worker. Ao receber a opção do navegador, use **Instalar Astrotech** ou o menu de instalação. Após uma visita online, o Workbox permite reabrir a interface e seus recursos estáticos offline. Login, dados financeiros, sincronização de operações, relatórios e chat dependem da API online. Para testar o preview em `localhost:4173`, inclua essa origem em `CORS_ADDITIONAL_ORIGINS`.
+quando acontece alguma alteração em uma carteira compartilhada ou quando um usuário recebe um convite, o backend envia um evento para o frontend.
 
-## Swagger e testes
+dessa forma, algumas informações são atualizadas sem precisar recarregar a página.
 
-- [Swagger UI local](http://localhost:8080/swagger-ui.html) e [OpenAPI JSON](http://localhost:8080/v3/api-docs).
-- Para experimentar a API protegida, cadastre uma conta, chame `POST /usuarios/login` com `X-Auth-Request: 1`, copie o campo `accessToken` e informe-o em **Authorize**. A listagem geral de usuários exige perfil de administrador.
-- No backend, rode `.\mvnw.cmd test` no Windows ou `./mvnw test` em Linux/macOS. A suíte sobe um banco H2 em memória e simula o serviço de e-mail.
-- No frontend, rode `npm ci` e `npm run build`. O build gera os arquivos estáticos em `dist`, incluindo o manifesto e o service worker.
-- Em uma instância de testes recém-iniciada, envie dez logins inválidos consecutivos com JSON e o cabeçalho obrigatório. As tentativas retornam 401 e a décima primeira recebe 429 com `Retry-After`. Use as rotas de recuperação para verificar limites independentes e, com o SMTP configurado, solicite um link e confirme que ele funciona uma vez.
+o endpoint utilizado é:
 
-## Segurança e decisões técnicas
+```http
+GET /eventos
+```
 
-- Consultas JPA usam parâmetros vinculados. Validações limitam entradas relevantes, e o React renderiza texto, inclusive as respostas do chat, com escape padrão.
-- O Spring Security restringe as rotas por autenticação e perfil. Os serviços verificam propriedade, vínculo e papel nas carteiras. As senhas usam BCrypt e o login migra senhas legadas aceitas.
-- O JWT de acesso fica em memória no frontend. O refresh token aleatório vai em cookie HttpOnly e é armazenado em memória no servidor como resumo SHA-256. Logout, expiração e alteração de senha invalidam a credencial correspondente. O reinício do backend exige novo login.
-- Requisições protegidas usam Bearer. As rotas que manipulam o cookie de refresh exigem `X-Auth-Request: 1`, o que provoca preflight em chamadas entre origens, e o CORS aceita origens explícitas. O Spring Security aplica cabeçalhos como `nosniff`, `DENY` e HSTS em requisições seguras. A política `no-referrer` protege o link de recuperação contra propagação pelo cabeçalho Referer.
-- A recuperação devolve uma mensagem genérica, limita emissões para a mesma conta a uma por minuto e usa token aleatório com resumo SHA-256, validade de uma hora e consumo transacional.
-- O limite em memória conta todos os POST por rota e endereço remoto em janelas de 15 minutos. Login e redefinição aceitam dez requisições cada, e solicitação de recuperação aceita cinco. O limite é por instância, reinicia com o processo e depende do endereço remoto que o servidor recebe atrás do proxy.
+## relatórios
 
-## Render e Vercel
+o sistema permite gerar relatórios financeiros em PDF na tela de transações.
 
-O repositório não contém URLs de implantação confirmadas. No Render, use a raiz `backend` e o Dockerfile existente em uma instância. Configure banco, autenticação, CORS, e-mail e Gemini com as variáveis da tabela. O serviço usa a porta fornecida em `PORT`. Verifique se o endereço de origem visto pela API distingue clientes sem confiar em cabeçalhos de proxy enviados diretamente pelo cliente. O plano gratuito do Render bloqueia a saída SMTP na porta 587. [Documentação do Render sobre SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render)
+é possível filtrar por:
 
-Na Vercel, use a raiz `frontend`, o preset Vite, Node.js 22.12+ ou 24, `npm run build`, saída `dist` e `VITE_API_URL` apontando para a API HTTPS. O `vercel.json` inclui o fallback da SPA. Verifique refresh e logout nos navegadores suportados quando os cookies forem de terceiros. Domínios HTTPS do mesmo site permitem usar `Lax` se forem configurados para frontend e backend. [Documentação da Vercel sobre Vite](https://vercel.com/docs/frameworks/frontend/vite)
+- carteira
+- período
+- categoria
+- tipo de transação
 
-O arquivo histórico `backend/src.zip` continha credenciais. Rotacione as credenciais expostas, incluindo o segredo JWT legado e as credenciais SMTP correspondentes, e avalie a remoção do artefato do histórico e de suas cópias.
+também é possível deixar as duas datas em branco para gerar um relatório de todo o período.
 
+o relatório apresenta as receitas, despesas, saldo, transações e um resumo por categoria.
+
+para gerar o PDF foi utilizada a biblioteca OpenPDF.
+
+o endpoint utilizado é:
+
+```http
+GET /transacoes/relatorio
+```
+
+## inteligência artificial - Astro IA
+
+foi utilizada a API do Gemini para criar um assistente financeiro dentro do sistema.
+
+o Astro IA funciona como um chat, onde o usuário pode fazer perguntas sobre suas finanças, gastos, receitas e despesas.
+
+a IA utiliza os dados das carteiras que o usuário possui permissão para acessar.
+
+ela também pode dar sugestões de economia e ajudar na organização financeira.
+
+a IA não pode cadastrar, alterar ou excluir informações do sistema.
+
+o endpoint utilizado é:
+
+```http
+POST /astro-chat
+```
+
+para utilizar a IA é necessário gerar uma chave no Google AI Studio e configurar a variável `GEMINI_API_KEY` no backend.
+
+https://aistudio.google.com/apikey
+
+a chave não deve ser colocada no frontend ou enviada para o GitHub.
+
+também foi implementado um limite de requisições para evitar o uso excessivo da API. por padrão, são permitidas 3 requisições a cada 15 minutos por usuário.
+
+## PWA
+
+o sistema também pode ser instalado como um aplicativo no computador ou celular.
+
+para isso foi utilizado o `vite-plugin-pwa`.
+
+a PWA possui:
+
+- manifest
+- service worker
+- ícones do aplicativo
+- cache de arquivos estáticos
+- aviso de falta de conexão
+- opção de instalação
+
+algumas partes da interface podem ser abertas sem internet depois do primeiro acesso.
+
+porém, as funcionalidades que precisam do backend, como login, transações, relatórios e inteligência artificial, precisam de conexão com a internet.
+
+os dados financeiros e as respostas da API não são armazenados no cache do service worker.
+
+para testar a PWA localmente:
+
+```bash
+npm run build
+npm run preview
+```
+
+caso necessário, adicionar `http://localhost:4173` nas origens permitidas pelo CORS.
+
+## segurança
+
+durante o desenvolvimento foram implementadas algumas medidas de segurança seguindo as recomendações da OWASP.
+
+- autenticação utilizando JWT
+- senhas protegidas com BCrypt
+- controle de acesso por perfil de usuário
+- verificação de propriedade dos registros
+- controle de permissões das carteiras compartilhadas
+- validação dos dados no backend
+- proteção contra SQL Injection através das consultas parametrizadas
+- proteção contra XSS através da renderização segura dos textos
+- configuração de CORS
+- cabeçalhos HTTP de segurança
+- refresh token armazenado em cookie HttpOnly
+- proteção das rotas que utilizam o cookie de autenticação
+- tokens de recuperação de senha com validade e uso único
+- limite de tentativas de login e recuperação de senha
+- utilização de variáveis de ambiente para proteger informações importantes
+
+o access token fica armazenado em memória no frontend.
+
+o refresh token é armazenado no servidor como um hash SHA-256. quando o backend é reiniciado, é necessário realizar o login novamente.
+
+também foi implementado um limite de 10 requisições de login a cada 15 minutos por endereço de origem.
+
+quando o limite é atingido, o backend retorna o status HTTP 429.
+
+a recuperação de senha também possui limites para evitar o uso indevido.
+
+## swagger
+
+foi utilizado o Swagger/OpenAPI para documentar e facilitar os testes dos endpoints do backend.
+
+para acessar localmente:
+
+http://localhost:8080/swagger-ui.html
+
+documentação em JSON:
+
+http://localhost:8080/v3/api-docs
+
+para testar os endpoints protegidos, é necessário realizar o login e colocar o access token na opção `Authorize` do Swagger.
+
+a requisição de login deve possuir o cabeçalho:
+
+```http
+X-Auth-Request: 1
+```
+
+## testes
+
+foram criados testes automatizados no backend para verificar algumas funcionalidades e regras de segurança do sistema.
+
+entre os testes estão:
+
+- autenticação e renovação de tokens
+- permissões de usuários
+- permissões das carteiras compartilhadas
+- recuperação de senha
+- limite de requisições
+- geração de relatórios
+- filtros dos relatórios
+- comunicação em tempo real
+- validação das mensagens do chat
+- funcionamento do Swagger
+
+os testes utilizam JUnit, MockMvc e um banco H2 em memória.
+
+para executar os testes:
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+para verificar o build do frontend:
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+## deploy
+
+o sistema está hospedado utilizando três serviços:
+
+- Render: backend
+- Vercel: frontend
+- Filess.io: banco de dados MySQL
+
+### Render
+
+o backend utiliza Docker e está configurado para realizar o deploy através da branch `aula`.
+
+as variáveis de ambiente do banco, JWT, Gemini e demais configurações ficam no Render.
+
+link do backend:
+
+https://sistema-financeiro-spring.onrender.com
+
+link do Swagger:
+
+https://sistema-financeiro-spring.onrender.com/swagger-ui.html
+
+### Vercel
+
+o frontend está hospedado na Vercel e também utiliza a branch `aula`.
+
+configurações utilizadas:
+
+- root directory: `frontend`
+- framework: Vite
+- build command: `npm run build`
+- output directory: `dist`
+
+a variável `VITE_API_URL` aponta para o backend hospedado no Render.
+
+## limitações atuais
+
+o plano gratuito do Render possui restrições para envio de e-mails através do SMTP. por isso, a recuperação de senha por e-mail pode não funcionar no ambiente de produção.
+
+a inteligência artificial também depende dos limites e da disponibilidade da API do Gemini.
+
+o funcionamento offline da PWA é limitado à interface e aos arquivos estáticos do sistema.
+
+os limites de requisições e os refresh tokens são armazenados em memória no backend, sendo reiniciados junto com a aplicação.
+
+credenciais que estiveram presentes em versões antigas do repositório devem ser substituídas.
